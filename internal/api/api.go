@@ -86,12 +86,16 @@ type reader struct {
 	priority httpx.Priority
 }
 
-func (r reader) get(path string, ttl time.Duration, tag string, store bool, target any) error {
+func urlOf(path string) string {
 	separator := "?"
 	if strings.Contains(path, "?") {
 		separator = "&"
 	}
-	url := config.APIBase + path + separator + "x-lang=es"
+	return config.APIBase + path + separator + "x-lang=es"
+}
+
+func (r reader) get(path string, ttl time.Duration, tag string, store bool, target any) error {
+	url := urlOf(path)
 
 	headers := config.APIHeaders()
 	if r.source != nil {
@@ -429,6 +433,12 @@ func (l *League) TeamSquad(teamID string, ttl time.Duration) (map[string]any, er
 	err := l.get(fmt.Sprintf("%s/leagues/%s/teams/%s", config.CMP, l.id, teamID), ttl,
 		"squad", false, &squad)
 	return squad, err
+}
+
+// DropSquadOlderThan drops one team's cached squad if it was read before cutoff.
+func (l *League) DropSquadOlderThan(teamID string, cutoff time.Time) bool {
+	return httpx.DropOlderThan(l.scope, urlOf(fmt.Sprintf("%s/leagues/%s/teams/%s", config.CMP,
+		l.id, teamID)), "squad", cutoff)
 }
 
 // Favourites is the app's starred list: a bare array of player ids.

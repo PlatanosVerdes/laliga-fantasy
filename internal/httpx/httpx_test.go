@@ -253,3 +253,21 @@ func TestOnlyCopiesOlderThanTheCutoffAreDropped(t *testing.T) {
 		t.Error("the copy from after the move was dropped")
 	}
 }
+
+// A write that names only the log still drops the squads and the cash that follow from it.
+func TestInvalidatingATagDropsWhatDependsOnIt(t *testing.T) {
+	profile := config.ProfileIn(t.TempDir(), "a", "L")
+	writeCache(profile.ScopeOf("squad"), "https://x/teams/1", "squad", `"s"`)
+	writeCache(profile.ScopeOf("money"), "https://x/money", "money", `"m"`)
+	writeCache(profile.ScopeOf("favourites"), "https://x/fav", "favourites", `"f"`)
+	InvalidateIn(profile, "activity")
+	if _, ok := Cached(profile.ScopeOf("squad"), "https://x/teams/1", "squad", time.Hour); ok {
+		t.Error("the squad outlived the log line")
+	}
+	if _, ok := Cached(profile.ScopeOf("money"), "https://x/money", "money", time.Hour); ok {
+		t.Error("the cash outlived the log line")
+	}
+	if _, ok := Cached(profile.ScopeOf("favourites"), "https://x/fav", "favourites", time.Hour); !ok {
+		t.Error("the favourites went too, and nothing ties them to the log")
+	}
+}

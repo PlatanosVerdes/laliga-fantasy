@@ -276,12 +276,27 @@ func InvalidateIn(profile config.Profile, tags ...string) int {
 	return InvalidateInOlderThan(profile, time.Time{}, tags...)
 }
 
+// InvalidateInOlderThan drops the tags and everything that depends on them, each in its own
+// level's folder.
 func InvalidateInOlderThan(profile config.Profile, cutoff time.Time, tags ...string) int {
 	dropped := 0
-	for _, tag := range tags {
+	for _, tag := range config.Closure(tags...) {
 		dropped += InvalidateOlderThan(profile.ScopeOf(tag), cutoff, tag)
 	}
 	return dropped
+}
+
+// DropOlderThan drops one cached answer if it was written before cutoff.
+func DropOlderThan(scope config.CacheScope, rawURL, tag string, cutoff time.Time) bool {
+	if config.TagLevel(tag) != scope.Level() {
+		return false
+	}
+	path := cachePath(scope, rawURL, tag)
+	info, err := os.Stat(path)
+	if err != nil || !info.ModTime().Before(cutoff) {
+		return false
+	}
+	return os.Remove(path) == nil
 }
 
 // Fetch performs the request, honouring the cache, and retries what is worth retrying.

@@ -75,7 +75,7 @@ type where struct{ LeagueID, TeamID string }
 type operation struct {
 	Label string
 	Build func(where, Args) Call
-	// Which cached answers this write makes false.
+	// Which cached answers this write touches itself; config.Dependents adds what follows.
 	Effects []string
 }
 
@@ -91,7 +91,7 @@ var figures = map[string][]string{
 // name. Anything else that moved happened elsewhere. Unknown names move nothing.
 func Moves(name string) []string {
 	var moves []string
-	for _, effect := range Operations[name].Effects {
+	for _, effect := range config.Closure(Operations[name].Effects...) {
 		for _, figure := range figures[effect] {
 			if !slices.Contains(moves, figure) {
 				moves = append(moves, figure)
@@ -163,7 +163,7 @@ var Operations = map[string]operation{
 		return Call{http.MethodPost,
 			fmt.Sprintf("%s/league/%s/market/%s/offer/%s/accept", config.CMP, w.LeagueID, a.MarketID, a.OfferID),
 			map[string]any{"offerMoney": a.Amount}}
-	}, []string{"market", "squad", "money", "activity", "standing", "offers"}},
+	}, []string{"activity"}},
 
 	"decline_offer": {"rechazar oferta", func(w where, a Args) Call {
 		return Call{http.MethodPost,
@@ -212,7 +212,7 @@ var Operations = map[string]operation{
 		return Call{http.MethodPost,
 			fmt.Sprintf("%s/league/%s/buyout/%s/pay", config.CMP, w.LeagueID, a.PlayerTeamID),
 			map[string]any{"buyoutClauseToPay": a.Amount}}
-	}, []string{"squad", "money", "activity", "standing", "market"}},
+	}, []string{"activity"}},
 
 	// Shape matters: goalkeeper is a single id, not a list, and the key is snake_case.
 	// Anything else answers 500.
