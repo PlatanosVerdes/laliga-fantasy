@@ -227,7 +227,8 @@ func (e *Engine) doWork(decision schedule.Decision) bool {
 		// Points come from the player master, cached for six hours because it barely
 		// changes — except while a match is on, when it is the only thing that changes. The
 		// calendar goes too, or the copy holding the live score would outlive the match.
-		e.deps.Invalidate("players", "lineup", "week", "calendar")
+		// The standings carry each manager's livePoints, the matchday's own scoreboard.
+		e.deps.Invalidate("players", "lineup", "week", "calendar", "standing")
 	}
 
 	if decision.Kind == schedule.KindDeadline {

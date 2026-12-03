@@ -1746,3 +1746,30 @@ a.role:hover,a.role:focus-visible{text-decoration:underline}
 .mk .who .ff-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
 .mk .tchip .ff-tag{font-size:9.5px;padding:0 5px}
 .drawer-note.ff-range{margin:8px 0 0;color:var(--ink-2)}
+
+/* the matchday while it is played */
+.ldot{width:7px;height:7px;border-radius:50%;background:var(--critical);display:inline-block;flex:none;
+  animation:ldot 1.6s ease-out infinite}
+@keyframes ldot{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--critical) 55%,transparent)}100%{box-shadow:0 0 0 6px transparent}}
+.tok-live{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#fff;
+  background:rgba(0,0,0,.55);border-radius:999px;padding:0 7px;line-height:18px;font-variant-numeric:tabular-nums}
+.tok-live small{font-size:10px;font-weight:600;opacity:.75}
+.tok-live.pts-g{background:#1f9d3a}.tok-live.pts-bl{background:#2a78d6}.tok-live.pts-br{background:#8a6a45}.tok-live.pts-rd{background:#d03b3b}
+.tok-live .ldot{background:#fff;animation-name:ldotw}
+@keyframes ldotw{0%{box-shadow:0 0 0 0 rgba(255,255,255,.6)}100%{box-shadow:0 0 0 5px rgba(255,255,255,0)}}
+.week-live{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink-2);margin:0 0 8px}
+.week-live b{color:var(--ink);font-variant-numeric:tabular-nums}
+.lv-head{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:13px;font-weight:600}
+.lv-head span{font-weight:400;color:var(--muted);font-size:12px}
+.lv{list-style:none;margin:0;padding:0;font-size:13px}
+.lv li{display:grid;grid-template-columns:24px 1fr auto 28px;align-items:center;gap:8px;padding:5px 2px;
+  border-bottom:1px solid var(--line);cursor:pointer}
+.lv li:last-child{border-bottom:0}
+.lv .rk{color:var(--muted);font-variant-numeric:tabular-nums}
+.lv .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv .p{font-weight:700;font-variant-numeric:tabular-nums}
+.lv .p small{font-weight:500;color:var(--muted);font-size:11px}
+.lv .mv{font-size:11px;text-align:right;font-variant-numeric:tabular-nums}
+.lv .up{color:var(--good)}.lv .down{color:var(--critical)}
+.lv li.me,.lv li.me .p{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.ldot,.tok-live .ldot{animation:none}}

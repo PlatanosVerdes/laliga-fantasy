@@ -2,9 +2,11 @@ package advice
 
 import (
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/PlatanosVerdes/laliga-fantasy/internal/eleven"
+	"github.com/PlatanosVerdes/laliga-fantasy/internal/schedule"
 )
 
 // Matchday is how the matchday in play is going, for the whole league.
@@ -35,10 +37,15 @@ func Matchday(universe Row, now time.Time) Row {
 	pendingClub := map[string]bool{}
 	pending := []Row{}
 	played := 0
+	inPlay := []string{}
 	for _, fixture := range fixtures {
 		when, err := time.Parse(time.RFC3339, text(fixture["kickoff"]))
 		if err != nil || !when.After(now) {
 			played++
+			if err == nil && now.Before(when.Add(schedule.MatchWindow)) &&
+				int(number(fixture["state"])) != schedule.FinishedMatch {
+				inPlay = append(inPlay, text(fixture["local_id"]), text(fixture["visitor_id"]))
+			}
 			continue
 		}
 		pendingClub[text(fixture["local_id"])] = true
@@ -123,9 +130,19 @@ func Matchday(universe Row, now time.Time) Row {
 		return text(managers[one]["team_id"]) < text(managers[two]["team_id"])
 	})
 
+	ranks := make(map[string]int, len(managers))
+	for _, manager := range managers {
+		ranks[text(manager["team_id"])] = int(number(manager["points_rank"]))
+	}
+	moves := liveMoves.observe(current, ranks)
+	for _, manager := range managers {
+		manager["move"] = moves[text(manager["team_id"])]
+	}
+
 	return Row{
 		"week": current, "managers": managers,
 		"matches": len(fixtures), "played": played,
+		"in_play": len(inPlay) / 2, "in_play_clubs": inPlay,
 		"pending_matches": pending,
 		// Live while a single match of it is still to come: that is what makes the difference
 		// between a standing and a result.
@@ -228,4 +245,42 @@ func weekFixtures(universe Row, week int) []Row {
 		}
 	}
 	return out
+}
+
+// rankMoves remembers the matchday's previous order, so each row can say how many places the
+// last change moved it. A move stays until the order changes again: one refresh later it would
+// otherwise vanish before anybody saw it.
+type rankMoves struct {
+	mu    sync.Mutex
+	week  int
+	last  map[string]int
+	moves map[string]int
+}
+
+var liveMoves = &rankMoves{}
+
+func (r *rankMoves) observe(week int, ranks map[string]int) map[string]int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if week != r.week || r.last == nil {
+		r.week, r.last, r.moves = week, ranks, map[string]int{}
+		return r.moves
+	}
+	changed := false
+	for team, rank := range ranks {
+		if r.last[team] != rank {
+			changed = true
+			break
+		}
+	}
+	if changed {
+		moves := make(map[string]int, len(ranks))
+		for team, rank := range ranks {
+			if before, known := r.last[team]; known {
+				moves[team] = before - rank
+			}
+		}
+		r.last, r.moves = ranks, moves
+	}
+	return r.moves
 }

@@ -723,7 +723,50 @@ func (s *Server) lineup(writer http.ResponseWriter, request *http.Request) {
 		"best":       bestLineup(rows),
 		"formation":  formation["tacticalFormation"],
 		"formations": map[string]any{"free": free, "premium": premium},
-		"updated_at": payload["updatedAt"], "writes_enabled": s.opts.AllowWrites})
+		"updated_at": payload["updatedAt"], "writes_enabled": s.opts.AllowWrites,
+		"live": s.liveLineup(time.Now())})
+}
+
+// liveLineup is the matchday as the pitch shows it while it is being played: my points so far and
+// each man's, with whether his match is on right now. Nil outside the matchday.
+func (s *Server) liveLineup(now time.Time) map[string]any {
+	universe := s.state.Universe()
+	if universe == nil || universe.MyTeamID == nil {
+		return nil
+	}
+	blob, err := json.Marshal(universe)
+	if err != nil {
+		return nil
+	}
+	var row map[string]any
+	if json.Unmarshal(blob, &row) != nil {
+		return nil
+	}
+	matchday := advice.Matchday(row, now)
+	if !truthy(matchday["live"]) || number(matchday["played"]) == 0 {
+		return nil
+	}
+	inPlay := map[string]bool{}
+	if clubs, ok := matchday["in_play_clubs"].([]string); ok {
+		for _, club := range clubs {
+			inPlay[club] = true
+		}
+	}
+	total := 0.0
+	for _, manager := range listOf(matchday["managers"]) {
+		if truthy(manager["is_me"]) {
+			total = number(manager["points"])
+		}
+	}
+	players := map[string]any{}
+	for _, shirt := range universe.Lineups[*universe.MyTeamID] {
+		entry := map[string]any{"playing": inPlay[shirt.TeamID]}
+		if shirt.Points != nil {
+			entry["points"] = *shirt.Points
+		}
+		players[shirt.ID] = entry
+	}
+	return map[string]any{"week": matchday["week"], "points": total, "players": players}
 }
 
 // recommendedBuy is whether bidding for him is what the panel recommends: he improves the best

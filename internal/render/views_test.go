@@ -59,30 +59,40 @@ func TestMatchdayBoardOrdersByProjectedFinish(t *testing.T) {
 
 func TestLigaOpensWithTheMatchdayAsItStands(t *testing.T) {
 	document := Document{Advice: map[string]any{"matchday": map[string]any{"week": 10.0,
-		"live": true, "played": 4.0, "matches": 10.0, "managers": []any{
+		"live": true, "played": 4.0, "matches": 10.0, "in_play": 2.0, "managers": []any{
 			map[string]any{"team_id": "a", "manager": "Ana", "points": 30.0, "points_rank": 2.0,
-				"position": 1.0, "season_points": 400.0, "projection": 60.0, "projection_rank": 1.0,
-				"waiting": 4.0},
+				"move": -1.0},
 			map[string]any{"team_id": "b", "manager": "Yo", "is_me": true, "points": 41.0,
-				"points_rank": 1.0, "position": 5.0, "season_points": 350.0, "projection": 50.0,
-				"projection_rank": 2.0, "waiting": 0.0},
+				"points_rank": 1.0, "move": 1.0},
 		}}}}
 	shells := document.leagueShells()
 	if len(shells) == 0 || shells[0].View != "directo" {
 		t.Fatalf("la jornada va primero en Liga: %+v", shells)
 	}
-	live := asJSON(document.leagueViews()["directo"])
-	for _, want := range []string{"Cómo va la J10", "4 de 10 partidos jugados", "41 pts",
-		"5º en la general", "acabaría 1º", "ya no le queda nadie", "accent me"} {
-		if !strings.Contains(live, want) {
-			t.Errorf("falta %q: %s", want, live)
-		}
+	view := document.leagueViews()["directo"].(View)
+	table := view.Main[0].Data.(LiveTable)
+	if table.Week != 10 || table.InPlay != 2 || len(table.Rows) != 2 {
+		t.Fatalf("table %+v", table)
 	}
-	if strings.Index(live, "Yo") > strings.Index(live, "Ana") {
-		t.Error("ordenada por lo que lleva cada uno")
+	if first := table.Rows[0]; first.Manager != "Yo" || !first.Me || first.Move != 1 || first.Points != 41 {
+		t.Errorf("ordered by points so far, mine marked with its move: %+v", first)
 	}
 	if shells := (Document{}).leagueShells(); len(shells) > 0 && shells[0].View == "directo" {
 		t.Error("sin jornada no hay sección")
+	}
+}
+
+// Before the first kick-off and once the last match is over, Liga has no live section.
+func TestLigaHasNoLiveSectionOutsideTheMatchday(t *testing.T) {
+	managers := []any{map[string]any{"team_id": "a", "manager": "Ana", "points_rank": 1.0}}
+	for name, matchday := range map[string]map[string]any{
+		"before": {"week": 10.0, "live": true, "played": 0.0, "managers": managers},
+		"after":  {"week": 10.0, "live": false, "played": 10.0, "managers": managers},
+	} {
+		document := Document{Advice: map[string]any{"matchday": matchday}}
+		if document.liveBlock() != nil {
+			t.Errorf("%s the matchday there is a live block", name)
+		}
 	}
 }
 

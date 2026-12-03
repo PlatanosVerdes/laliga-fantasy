@@ -43,56 +43,42 @@ func (d Document) leagueViews() map[string]any {
 	return views
 }
 
+// LiveTable is the matchday while it is being played: each manager's points so far and how many
+// places the last change in the order moved him.
+type LiveTable struct {
+	Week   int       `json:"week"`
+	InPlay int       `json:"in_play"`
+	Rows   []LiveRow `json:"rows"`
+}
+
+type LiveRow struct {
+	Rank    int     `json:"rank"`
+	Manager string  `json:"manager"`
+	Team    string  `json:"team"`
+	Points  float64 `json:"points"`
+	Move    int     `json:"move,omitempty"`
+	Me      bool    `json:"me,omitempty"`
+}
+
+// liveBlock exists only while the matchday is being played: from the first kick-off until its
+// last match. Before and after it the section is not there.
 func (d Document) liveBlock() *Block {
 	matchday := mapOf(d.Advice["matchday"])
 	managers := rows(matchday["managers"])
-	if len(managers) == 0 {
+	if len(managers) == 0 || !truthy(matchday["live"]) || number(matchday["played"]) == 0 {
 		return nil
-	}
-	week := int(number(matchday["week"]))
-	played := int(number(matchday["played"]))
-	started := played > 0
-	for _, manager := range managers {
-		if number(manager["points"]) != 0 {
-			started = true
-		}
 	}
 	sort.SliceStable(managers, func(one, two int) bool {
 		return number(managers[one]["points_rank"]) < number(managers[two]["points_rank"])
 	})
-	lines := []Row{}
+	table := LiveTable{Week: int(number(matchday["week"])), InPlay: int(number(matchday["in_play"]))}
 	for _, manager := range managers {
-		now, finish := int(number(manager["points_rank"])), int(number(manager["projection_rank"]))
-		line := Row{Lead: []Seg{{T: fmt.Sprintf("%dº", now)}}, Name: text(manager["manager"]),
-			Team: text(manager["team_id"]), Value: fmt.Sprintf("%.0f pts", number(manager["points"])),
-			Meta: metaSegs(fmt.Sprintf("%dº en la general · %.0f pts",
-				int(number(manager["position"])), number(manager["season_points"]))),
-			Sub: metaSegs(stillToPlay(manager))}
-		if !started {
-			line.Lead, line.Value = nil, ""
-		}
-		if started && truthy(matchday["live"]) {
-			line.Note = []Seg{{T: fmt.Sprintf("acabaría %dº con %s", finish,
-				esNum(number(manager["projection"]), 1))}}
-		}
-		if truthy(manager["is_me"]) {
-			line.Tone = "accent me"
-		}
-		if started && now <= 3 {
-			line.Tone += fmt.Sprintf(" podium p%d", now)
-		}
-		lines = append(lines, line)
+		table.Rows = append(table.Rows, LiveRow{Rank: int(number(manager["points_rank"])),
+			Manager: text(manager["manager"]), Team: text(manager["team_id"]),
+			Points: number(manager["points"]), Move: int(number(manager["move"])),
+			Me: truthy(manager["is_me"])})
 	}
-	title, sub := fmt.Sprintf("Cómo va la J%d", week), ""
-	switch {
-	case !truthy(matchday["live"]):
-		title = fmt.Sprintf("Cómo acabó la J%d", week)
-	case !started:
-		title, sub = fmt.Sprintf("La J%d", week), "aún no ha empezado"
-	default:
-		sub = fmt.Sprintf("%d de %d partidos jugados", played, int(number(matchday["matches"])))
-	}
-	return &Block{Title: title, Sub: sub, Rows: lines, ListC: "board"}
+	return &Block{Kind: "live", Data: table}
 }
 
 // Rule is one line of the league's pact: whether the tool enforces it or it is a social
