@@ -94,6 +94,10 @@ func urlOf(path string) string {
 	return config.APIBase + path + separator + "x-lang=es"
 }
 
+// ProbeTimeout is how long a probe read waits before trying again. LaLiga answers in under a
+// quarter of a second, and one hung answer held a pull to refresh for 27 s on the default 30.
+var ProbeTimeout = 6 * time.Second
+
 func (r reader) get(path string, ttl time.Duration, tag string, store bool, target any) error {
 	url := urlOf(path)
 
@@ -105,8 +109,12 @@ func (r reader) get(path string, ttl time.Duration, tag string, store bool, targ
 		}
 		headers["Authorization"] = "Bearer " + bearer
 	}
-	return httpx.GetJSON(httpx.Request{URL: url, Headers: headers, TTL: ttl, Tag: tag,
-		Store: store, Priority: r.priority, Cache: r.scope}, target)
+	request := httpx.Request{URL: url, Headers: headers, TTL: ttl, Tag: tag, Store: store,
+		Priority: r.priority, Cache: r.scope}
+	if r.priority == httpx.Probe {
+		request.Timeout = ProbeTimeout
+	}
+	return httpx.GetJSON(request, target)
 }
 
 func (r reader) getList(path string, ttl time.Duration, tag string, store bool,
