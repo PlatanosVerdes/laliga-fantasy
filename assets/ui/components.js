@@ -50,8 +50,9 @@ export function Face({p, size = 'sm'}) {
       : null;
   return html`<span class=${'face face-' + size + (health.ring ? ' ring-' + health.ring : '')}
       data-pid=${p.id} data-tip=${health.reason || undefined}>
-    <span class="ini">${p.initials}</span>
-    ${p.image && !broken ? html`<img src=${p.image} alt="" loading="lazy" onError=${() => setBroken(true)}/>` : null}
+    ${p.image && !broken
+      ? html`<img src=${p.image} alt="" loading="lazy" onError=${() => setBroken(true)}/>`
+      : html`<span class="ini">${p.initials}</span>`}
     ${badge}</span>`;
 }
 
