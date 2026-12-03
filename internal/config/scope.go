@@ -49,6 +49,36 @@ var Tags = map[string]Level{
 
 func TagLevel(tag string) Level { return Tags[tag] }
 
+// Dependents says which answers stop being true when another one does: a line in the league
+// log moves both managers' squads, their cash, the standings, the offers and the market. Writes
+// and the log name only what they touch; Closure adds the rest.
+var Dependents = map[string][]string{
+	"activity": {"squad", "standing", "money", "offers", "market"},
+	"squad":    {"standing"},
+	"week":     {"calendar"},
+}
+
+// Closure is the tags plus everything that depends on them, transitively, without repeats.
+func Closure(tags ...string) []string {
+	var out []string
+	seen := map[string]bool{}
+	var visit func(string)
+	visit = func(tag string) {
+		if seen[tag] {
+			return
+		}
+		seen[tag] = true
+		out = append(out, tag)
+		for _, dependent := range Dependents[tag] {
+			visit(dependent)
+		}
+	}
+	for _, tag := range tags {
+		visit(tag)
+	}
+	return out
+}
+
 // CacheScope is the folder one level's answers live in. Only a Profile or GlobalScope makes
 // one, so a request cannot name somebody else's folder by hand.
 type CacheScope struct {

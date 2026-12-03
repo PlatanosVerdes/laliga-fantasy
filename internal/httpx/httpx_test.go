@@ -232,3 +232,42 @@ func TestAFrozenCacheReplaysWithoutTheNetwork(t *testing.T) {
 		t.Fatalf("the frozen replay reached the wire: %d", hits.Load())
 	}
 }
+
+// A transfer makes only the copies read before it wrong; one read after it is the new truth.
+func TestOnlyCopiesOlderThanTheCutoffAreDropped(t *testing.T) {
+	scope := config.ProfileIn(t.TempDir(), "a", "L").ScopeOf("squad")
+	writeCache(scope, "https://x/teams/1", "squad", `"old"`)
+	writeCache(scope, "https://x/teams/2", "squad", `"new"`)
+	move := time.Now().Add(-time.Minute)
+	stale := move.Add(-time.Minute)
+	if err := os.Chtimes(cachePath(scope, "https://x/teams/1", "squad"), stale, stale); err != nil {
+		t.Fatal(err)
+	}
+	if dropped := InvalidateOlderThan(scope, move, "squad"); dropped != 1 {
+		t.Fatalf("dropped %d, want 1", dropped)
+	}
+	if _, ok := Cached(scope, "https://x/teams/1", "squad", time.Hour); ok {
+		t.Error("the copy from before the move survived")
+	}
+	if _, ok := Cached(scope, "https://x/teams/2", "squad", time.Hour); !ok {
+		t.Error("the copy from after the move was dropped")
+	}
+}
+
+// A write that names only the log still drops the squads and the cash that follow from it.
+func TestInvalidatingATagDropsWhatDependsOnIt(t *testing.T) {
+	profile := config.ProfileIn(t.TempDir(), "a", "L")
+	writeCache(profile.ScopeOf("squad"), "https://x/teams/1", "squad", `"s"`)
+	writeCache(profile.ScopeOf("money"), "https://x/money", "money", `"m"`)
+	writeCache(profile.ScopeOf("favourites"), "https://x/fav", "favourites", `"f"`)
+	InvalidateIn(profile, "activity")
+	if _, ok := Cached(profile.ScopeOf("squad"), "https://x/teams/1", "squad", time.Hour); ok {
+		t.Error("the squad outlived the log line")
+	}
+	if _, ok := Cached(profile.ScopeOf("money"), "https://x/money", "money", time.Hour); ok {
+		t.Error("the cash outlived the log line")
+	}
+	if _, ok := Cached(profile.ScopeOf("favourites"), "https://x/fav", "favourites", time.Hour); !ok {
+		t.Error("the favourites went too, and nothing ties them to the log")
+	}
+}

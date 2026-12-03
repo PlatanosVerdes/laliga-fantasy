@@ -61,6 +61,28 @@ before/after of cash, squad, squad value, listings and received offers is pushed
 SSE, shown on the page, and kept in `/healthz` as `last_effect`. An empty diff
 publishes nothing, so a no-op never claims to have changed something.
 
+**Every rebuild starts from the league log.** Squads and standings are cached for half an
+hour, and the log is the only place that says when one of those copies stopped being true,
+whoever made the move: a rival buying from another rival, a clausulazo on one of ours, a sale
+of ours that completed while a bid of ours was rebuilding. So the build reads the newest page
+of the log first and maps each line to the teams of the managers it names. A team's squad is
+dropped when it was read before the last line touching that team (plus 30 s, for the API to
+apply the move); the standings, cash, offers and market go when they predate the latest line
+anywhere. A manager missing from the standings could be anybody, so a line of theirs drops
+every squad. Both managers' squads, both balances and the player's owner and clause come out of
+that same rebuild.
+
+Which answer follows from which is declared once, in `config.Dependents`: the log feeds the
+squads, standings, cash, offers and market; a squad feeds the standings. Invalidating a tag
+drops everything downstream of it, so a write names only what it touches itself (paying a
+clause names the log) and the rest follows. The figures a write may be credited with come from
+the same closure. What
+counts as a change worth telling the browser about includes who owns whom, on what clause and
+shield, and every manager's cash, so a sale between two rivals reaches the page even though
+the market and the player count did not move. When the probe is what saw the log move, the
+world is rebuilt *before* the standing instructions run, not after: an instruction read from
+the old world tried to list a player who had already been sold.
+
 Note what is *not* a sale. Listing a player leaves him yours, moves no cash and
 transfers nobody — so `sell_to_market` invalidates the market and the squad slot's own
 state, and the panel reports one line, `En el mercado 0 → 1`. The figures move when the

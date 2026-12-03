@@ -11,6 +11,7 @@ import (
 
 	"github.com/PlatanosVerdes/laliga-fantasy/internal/api"
 	"github.com/PlatanosVerdes/laliga-fantasy/internal/api/apitest"
+	"github.com/PlatanosVerdes/laliga-fantasy/internal/config"
 )
 
 func guard(t *testing.T, cash int64) *Guard {
@@ -631,7 +632,7 @@ func TestTakingABidOrAnOfferBackDoesNotWaitForTheBalance(t *testing.T) {
 // A clause rise that kept the cached balance showed its cost under the next click instead.
 func TestEverySpendRereadsTheBalance(t *testing.T) {
 	for name := range Spends {
-		if !slices.Contains(Operations[name].Effects, "money") {
+		if !slices.Contains(config.Closure(Operations[name].Effects...), "money") {
 			t.Errorf("%s spends money but keeps the cached balance", name)
 		}
 		if !slices.Contains(Moves(name), "cash") {

@@ -232,6 +232,11 @@ func CachedAt(scope config.CacheScope, rawURL, tag string) (time.Time, bool) {
 // wire. Used when something just learned makes a long TTL wrong: a transfer means every squad
 // is stale however recently it was read.
 func Invalidate(scope config.CacheScope, tags ...string) int {
+	return InvalidateOlderThan(scope, time.Time{}, tags...)
+}
+
+// InvalidateOlderThan drops only the copies written before cutoff; a zero cutoff drops them all.
+func InvalidateOlderThan(scope config.CacheScope, cutoff time.Time, tags ...string) int {
 	dropped := 0
 	for _, tag := range tags {
 		level, known := config.Tags[tag]
@@ -251,6 +256,11 @@ func Invalidate(scope config.CacheScope, tags ...string) int {
 			continue
 		}
 		for _, path := range matches {
+			if !cutoff.IsZero() {
+				if info, err := os.Stat(path); err != nil || !info.ModTime().Before(cutoff) {
+					continue
+				}
+			}
 			if os.Remove(path) == nil {
 				dropped++
 			}
@@ -263,11 +273,30 @@ func Invalidate(scope config.CacheScope, tags ...string) int {
 }
 
 func InvalidateIn(profile config.Profile, tags ...string) int {
+	return InvalidateInOlderThan(profile, time.Time{}, tags...)
+}
+
+// InvalidateInOlderThan drops the tags and everything that depends on them, each in its own
+// level's folder.
+func InvalidateInOlderThan(profile config.Profile, cutoff time.Time, tags ...string) int {
 	dropped := 0
-	for _, tag := range tags {
-		dropped += Invalidate(profile.ScopeOf(tag), tag)
+	for _, tag := range config.Closure(tags...) {
+		dropped += InvalidateOlderThan(profile.ScopeOf(tag), cutoff, tag)
 	}
 	return dropped
+}
+
+// DropOlderThan drops one cached answer if it was written before cutoff.
+func DropOlderThan(scope config.CacheScope, rawURL, tag string, cutoff time.Time) bool {
+	if config.TagLevel(tag) != scope.Level() {
+		return false
+	}
+	path := cachePath(scope, rawURL, tag)
+	info, err := os.Stat(path)
+	if err != nil || !info.ModTime().Before(cutoff) {
+		return false
+	}
+	return os.Remove(path) == nil
 }
 
 // Fetch performs the request, honouring the cache, and retries what is worth retrying.

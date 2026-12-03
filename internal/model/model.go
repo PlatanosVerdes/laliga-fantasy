@@ -274,6 +274,7 @@ func Build(member *api.Member, bridge *Bridge, state State) (*Universe, error) {
 	}
 	var league *League
 	if member.LeagueID() != "" {
+		syncWithLog(member)
 		if league, err = BuildLeague(member.Global(), world, member.League()); err != nil {
 			return nil, err
 		}
