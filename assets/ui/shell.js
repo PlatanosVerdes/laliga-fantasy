@@ -7,6 +7,7 @@ import {flash, askSignOut} from './dialogs.js';
 import {openLink} from './devices.js';
 import {compare} from './compare.js';
 import {CheckButton, installChecks} from './check.js';
+import {showLeague} from './league_notice.js';
 
 // The page around the views: the tab bar with the search, the live dot and the version, the
 // four cards, the sections of the tab on show, the foot; the addresses (#tab/view/arg) and Back;
@@ -610,8 +611,9 @@ function connect() {
     // tab goes to the loading page until it is.
     if (message.loading || message.type === 'preview') { location.reload(); return; }
     if (message.type === 'effect') showEffect(message);
+    if (message.type === 'league') showLeague(message);
     if (message.type === 'details') reloadViews();
-    if (['effect', 'state', 'hello'].includes(message.type)) moveTo(message.version);
+    if (['effect', 'state', 'hello', 'league'].includes(message.type)) moveTo(message.version);
   };
   source.onerror = () => {
     live.on = false; live.state = 'Sin conexión: reintentando'; liveMoved();

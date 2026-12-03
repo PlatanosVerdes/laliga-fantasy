@@ -369,12 +369,12 @@ export const DIALOGS = {amount: AmountDialog, shield: ShieldDialog, raid: RaidDi
 // The notice that an operation landed, said at once without waiting for the rebuild.
 let notices = [];
 const noticeWatchers = new Set();
-export function flash(title, detail, rows) {
+export function flash(title, detail, rows, lines) {
   const id = Date.now() + Math.random();
-  notices = [...notices, {id, title, detail, rows}];
+  notices = [...notices, {id, title, detail, rows, lines}];
   noticeWatchers.forEach((watch) => watch(notices));
   setTimeout(() => { notices = notices.filter((n) => n.id !== id); noticeWatchers.forEach((watch) => watch(notices)); },
-    rows ? 12000 : 7000);
+    lines ? 20000 : rows ? 12000 : 7000);
 }
 export function Notices() {
   const [list, setList] = useState(notices);
@@ -384,6 +384,7 @@ export function Notices() {
   return html`<div class="effects">${list.map((n) => html`<div class="effect in" key=${n.id}>
     <button class="effect-close" aria-label="Cerrar" onClick=${() => drop(n.id)}><${Icon} name="x"/></button>
     <h4>${n.title}</h4>${n.detail ? html`<p class="effect-line">${n.detail}</p>` : null}
+    ${n.lines ? html`<ul class="effect-moves">${n.lines.map((l) => html`<li><span>${l.text}${l.tag ? html` <em>${l.tag}</em>` : null}</span>${l.amount ? html`<b>${l.amount}</b>` : null}</li>`)}</ul>` : null}
     ${n.rows ? html`<table>${n.rows.map((r) => html`<tr><th>${r.label}</th><td>${r.before}</td><td class="arrow">→</td><td>${r.after}</td><td class=${'delta ' + r.sign}>${r.delta}</td></tr>`)}</table>` : null}
   </div>`)}</div>`;
 }

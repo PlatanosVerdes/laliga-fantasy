@@ -423,6 +423,7 @@ func (s *State) rebuild(cause string, force bool, moves []string, bounded bool) 
 	defer s.rebuilding.Unlock()
 	started := time.Now()
 	before := s.Snapshot()
+	cashBefore := s.teamCash()
 	universe, err := s.builder()
 	if err != nil {
 		s.mu.Lock()
@@ -450,7 +451,7 @@ func (s *State) rebuild(cause string, force bool, moves []string, bounded bool) 
 	version := s.version
 	s.mu.Unlock()
 
-	s.logMoves(universe)
+	fresh := s.logMoves(universe)
 	s.trackMine(universe)
 	s.forgetSold(universe)
 
@@ -474,6 +475,7 @@ func (s *State) rebuild(cause string, force bool, moves []string, bounded bool) 
 	}
 	s.report(cause, version, diff)
 	s.report(Unattributed, version, elsewhere)
+	s.reportLeague(version, fresh, cashBefore)
 
 	if changed {
 		s.announce(map[string]any{"type": "state", "version": version,
@@ -508,7 +510,7 @@ func keys(changed map[string]Change) []string {
 
 // --- push -------------------------------------------------------------------
 
-// logMoves writes one line per transfer nobody here made.
+// logMoves writes one line per transfer nobody here made, and returns them.
 //
 // The feed on the page answers "what happened" while you are looking at it; this answers it while
 // you are not. A rival paying twenty-eight million for a striker is the most consequential thing
@@ -517,9 +519,9 @@ func keys(changed map[string]Change) []string {
 // Seen ids are remembered so a rebuild does not repeat the whole log, and bounded so a long season
 // does not grow the set forever: the log is read newest first, so forgetting the oldest ids can
 // only cost a duplicate line for something that happened weeks ago.
-func (s *State) logMoves(universe *model.Universe) {
+func (s *State) logMoves(universe *model.Universe) []model.Event {
 	if universe == nil {
-		return
+		return nil
 	}
 	s.mu.Lock()
 	if s.seenMoves == nil {
@@ -530,7 +532,7 @@ func (s *State) logMoves(universe *model.Universe) {
 			s.seenMoves[moveKey(event)] = true
 		}
 		s.mu.Unlock()
-		return
+		return nil
 	}
 	fresh := make([]model.Event, 0, 4)
 	for _, event := range universe.Activity {
@@ -568,6 +570,7 @@ func (s *State) logMoves(universe *model.Universe) {
 		}
 		slog.Info("league move", fields...)
 	}
+	return fresh
 }
 
 // WithdrawGrace is how long a bid or offer I cancelled stays hidden while the market still lists
