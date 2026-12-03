@@ -34,6 +34,20 @@ function FeedBlock({b}) {
 }
 KINDS.feed = FeedBlock;
 
+// The matchday while it is played: points so far, and how many places the last change moved each.
+KINDS.live = ({b}) => {
+  const d = b.data;
+  const open = () => panel().openWeek(d.week);
+  return html`<div class="mk-box lv-box">
+    <div class="lv-head"><span class="ldot"></span>J${d.week} en directo${d.in_play ? html` <span>${d.in_play === 1 ? '1 partido en juego' : d.in_play + ' partidos en juego'}</span>` : null}</div>
+    <ul class="lv">${d.rows.map((r) => html`<li class=${r.me ? 'me' : undefined} tabindex="0" onClick=${open}
+        onKeyDown=${(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } }}>
+      <span class="rk">${r.rank}º</span><span class="who">${r.manager}</span><span class="p">${Math.round(r.points)} <small>pts</small></span>
+      <span class=${'mv' + (r.move > 0 ? ' up' : r.move < 0 ? ' down' : '')}>${r.move > 0 ? '▲' + r.move : r.move < 0 ? '▼' + -r.move : ''}</span></li>`)}</ul>
+  </div>`;
+};
+KINDS.live.full = true;
+
 // ---- the season chart -----------------------------------------------------------------
 // One line per manager over the finished matchdays, every manager in a colour of his own and me
 // in the accent. Picking managers on the chips leaves only those (and me) coloured, the rest thin

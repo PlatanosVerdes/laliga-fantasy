@@ -37,6 +37,10 @@ function sellState(p) {
   return 'se puede vender';
 }
 
+// A matchday score coloured like the player sheet's week tiles; a dot while his match is on.
+const ptsClass = (n) => n < 0 ? 'pts-rd' : n >= 8 ? 'pts-g' : n >= 4 ? 'pts-bl' : 'pts-br';
+const LivePts = ({m}) => html`<span class=${'tok-live ' + ptsClass(m.points)}>${m.playing ? html`<span class="ldot"></span>` : null}${dec(m.points, 0)} <small>pts</small></span>`;
+
 const Starts = ({p}) => p.start_probability == null ? null
   : html`<span class=${'tok-start ' + startPill(p.start_probability)} data-tip="probabilidad de ser titular">${Math.round(p.start_probability)} %</span>`;
 
@@ -255,6 +259,10 @@ function Lineup() {
       marking(st.lifted);
       redraw();
     }}>⇅</button>`;
+  const livePoints = (p) => {
+    const m = s.live && s.live.players ? s.live.players[p.id] : null;
+    return m && m.points != null ? m : null;
+  };
   const liftedHere = (p) => st.lifted && st.lifted.id === String(p.id) ? ' lifted' : '';
 
   const shirt = (p, line, index) => {
@@ -266,7 +274,7 @@ function Lineup() {
       ${grip(p, 'pitch', line, index)}${p.listed_for ? html`<span class="tok-flag" title=${'en venta por ' + mny(p.listed_for)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 8.6V3.2a1 1 0 0 1 1-1h5.4l5.2 5.2a1 1 0 0 1 0 1.4l-4.4 4.4a1 1 0 0 1-1.4 0z"/><circle cx="5.4" cy="5.4" r="1.2"/></svg></span>` : null}
       <${ApiFace} p=${p} size="md"/>
       <span class="tok-name">${p.name}<${ShieldMark} p=${asShield(p)}/></span>
-      <span class="tok-nums"><span class=${'tok-x ' + xClass(p.xpts || 0)}>${dec(p.xpts || 0)}</span><${Starts} p=${p}/></span>
+      <span class="tok-nums">${livePoints(p) ? html`<${LivePts} m=${livePoints(p)}/>` : html`<span class=${'tok-x ' + xClass(p.xpts || 0)}>${dec(p.xpts || 0)}</span><${Starts} p=${p}/>`}</span>
     </div>`;
   };
   const benchItem = (p) => {
@@ -294,6 +302,7 @@ function Lineup() {
       })}</select>`}
       status=${status} onReset=${load} onSave=${save} canSave=${st.dirty && s.writes_enabled && !st.saving} saving=${st.saving}
       alert=${alert(s, applyFormation)}>
+    ${s.live ? html`<div class="week-live"><span class="ldot"></span>J${s.live.week} <b>${dec(s.live.points, 0)} pts</b></div>` : null}
     <div class="pitch" id="pitch">${LINE_ORDER.map((line) => html`<div class="pitch-line" data-line=${line}>${(s.lines[line] || []).map((p, i) => shirt(p, line, i))}</div>`)}</div>
     <aside class="bench" id="bench" ...${target({bench: true})} onClick=${() => place({bench: true})}>
       <h3>Banquillo</h3>

@@ -172,7 +172,8 @@ export function WeekPopup({week}) {
   if (!md || !md.managers) return html`<p class="empty">No he podido leer esa jornada.</p>`;
   const history = ((view || {}).aside || []).find((b) => b.kind === 'history');
   const current = history ? history.data.week : 0;
-  const future = current && +week >= current;
+  // The matchday in play shows what has been scored as soon as anybody has scored anything.
+  const future = current && (+week > current || (+week === current && !md.managers.some((m) => m.week_points)));
   const forecasts = {}, plans = {};
   [...((fc || {}).managers || []), ...((fc || {}).mine ? [fc.mine] : [])].forEach((m) => {
     plans[m.team_id] = m.planned;
