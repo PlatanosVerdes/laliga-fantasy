@@ -29,8 +29,12 @@ function useCheck() {
 const TIPS = {same: 'Sin cambios en LaLiga', moved: 'Actualizado', pending: 'Sigue comprobando',
   error: 'No se ha podido comprobar'};
 
+// Touch screens pull down to check; the button is for a mouse.
+const touch = 'ontouchstart' in window;
+
 export function CheckButton() {
   const c = useCheck();
+  if (touch) return null;
   const tip = c.busy ? 'Comprobando LaLiga…' : TIPS[c.done] || 'Comprobar LaLiga ahora';
   return html`<button class=${'check-btn' + (c.busy ? ' busy' : '') + (c.done ? ' ' + c.done : '')} type="button"
     aria-label=${tip} data-tip=${tip} disabled=${c.busy} onClick=${checkNow}>
@@ -98,6 +102,6 @@ function installReturn() {
 
 export function installChecks() {
   if (!location.protocol.startsWith('http')) return;
-  if ('ontouchstart' in window) installPull();
+  if (touch) installPull();
   installReturn();
 }
