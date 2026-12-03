@@ -593,9 +593,18 @@ func cmdServe(args []string) error {
 			// rebuild takes several: the instructions already know the amount and the limit from
 			// the previous cycle, and the lock is judged against the clock.
 			claimReward()
-			automate(cause)
-			if err := world.Refresh(cause); err != nil {
-				return err
+			if cause == "traspaso" {
+				// The log moved: the world the instructions would read is already wrong, and an
+				// instruction on a player who is no longer ours fails or does the wrong thing.
+				if err := world.Refresh(cause); err != nil {
+					return err
+				}
+				automate(cause)
+			} else {
+				automate(cause)
+				if err := world.Refresh(cause); err != nil {
+					return err
+				}
 			}
 			// After the rebuild, not before. A signing or a sale from this very cycle has to be
 			// in the squad the eleven is judged against, and unlike a clause raid a lineup is
@@ -630,11 +639,6 @@ func cmdServe(args []string) error {
 				}
 			}
 			probeParts = parts
-			if contains(moved, "events") {
-				// Somebody changed hands: every squad is stale however recently it was
-				// read, and so are the standings and the cash.
-				member.Invalidate("squad", "money", "standing")
-			}
 			return len(moved) > 0, moved, nil
 		},
 	})

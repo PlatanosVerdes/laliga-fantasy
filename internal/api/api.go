@@ -249,6 +249,11 @@ func (m *Member) Invalidate(tags ...string) int {
 	return httpx.InvalidateIn(m.profile, tags...)
 }
 
+// InvalidateOlderThan drops only the copies of each tag written before cutoff.
+func (m *Member) InvalidateOlderThan(cutoff time.Time, tags ...string) int {
+	return httpx.InvalidateInOlderThan(m.profile, cutoff, tags...)
+}
+
 func text(value any) string {
 	switch typed := value.(type) {
 	case nil:

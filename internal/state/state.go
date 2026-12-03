@@ -362,7 +362,9 @@ func Difference(before, after Snapshot, keys []string) map[string]Change {
 	return changed
 }
 
-// fingerprint is what counts as a change worth telling the browser about.
+// fingerprint is what counts as a change worth telling the browser about. Who owns whom, on
+// what clause, and every manager's cash are in it: a sale between two rivals moves neither the
+// market nor the player count, and the page still has to show the new owner and both balances.
 func fingerprint(universe *model.Universe) string {
 	if universe == nil {
 		return ""
@@ -371,9 +373,28 @@ func fingerprint(universe *model.Universe) string {
 	for _, listing := range universe.Market {
 		rows = append(rows, listing.MarketID)
 	}
+	owned := make([]string, 0, len(universe.Players))
+	for _, player := range universe.Players {
+		if player.OwnerTeamID == nil {
+			continue
+		}
+		clause := 0.0
+		if player.Clause != nil {
+			clause = *player.Clause
+		}
+		owned = append(owned, fmt.Sprintf("%s:%s:%.0f:%t:%t", player.ID, *player.OwnerTeamID,
+			clause, player.ClauseLocked, player.Shielded))
+	}
+	slices.Sort(owned)
+	cash := make([]string, 0, len(universe.LeagueTeams))
+	for _, team := range universe.LeagueTeams {
+		cash = append(cash, fmt.Sprintf("%s:%.0f", team.TeamID, team.EstimatedCash))
+	}
+	slices.Sort(cash)
 	blob, _ := json.Marshal(map[string]any{
 		"market": rows, "players": len(universe.Players),
-		"week": universe.Week.WeekNumber,
+		"week": universe.Week.WeekNumber, "owned": owned, "cash": cash,
+		"activity": len(universe.Activity),
 	})
 	sum := sha1.Sum(blob)
 	return hex.EncodeToString(sum[:])
