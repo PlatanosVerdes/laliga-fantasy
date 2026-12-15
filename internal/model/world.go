@@ -332,7 +332,7 @@ func Compose(world *Global, league *League, member *api.Member, state State) (*U
 			}
 		}
 		universe.CashModel = ReconstructCash(universe.Activity, universe.LeagueTeams,
-			myTeamID, myCash)
+			myTeamID, myCash, state.OwnUnlogged)
 	}
 
 	ApplyScores(universe.Players)

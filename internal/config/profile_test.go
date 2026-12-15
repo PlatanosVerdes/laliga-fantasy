@@ -123,6 +123,7 @@ func TestAProfileLaysOutTodaysPaths(t *testing.T) {
 		ClauseFile: history + "clauses.json", OfferEndingsFile: history + "offer_endings.json",
 		OrderEndingsFile: history + "order_endings.json", DismissedFile: history + "dismissed.json",
 		RewardFile: history + "daily_reward.json",
+		SpendFile:  history + "unlogged_spend.json",
 		configRoot: "/c", stateRoot: "/s", cacheRoot: "/k"}
 	if got := ProfileFor("a", "L"); got != want {
 		t.Errorf("ProfileFor:\n got %+v\nwant %+v", got, want)
