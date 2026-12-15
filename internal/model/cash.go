@@ -169,7 +169,7 @@ func NormalizeActivity(events []map[string]any, managers map[string]string,
 // The residual error is therefore only the difference in rewards claimed, bounded by 100k
 // a day.
 func ReconstructCash(events []Event, teams map[string]*LeagueTeam, myTeamID string,
-	myRealCash *float64) CashModel {
+	myRealCash *float64, ownUnlogged float64) CashModel {
 	net := map[string]float64{}
 	rewards := map[string]float64{}
 	prizes := 0
@@ -207,7 +207,7 @@ func ReconstructCash(events []Event, teams map[string]*LeagueTeam, myTeamID stri
 	if mine != nil && myRealCash != nil {
 		// The anchor has to take the prizes out too, or my own prize would be baked into the
 		// base and handed to everybody as if they had scored the same as me.
-		base = *myRealCash - mine.NetFlow - mine.Rewards
+		base = *myRealCash - mine.NetFlow - mine.Rewards + ownUnlogged
 		anchored = true
 	}
 

@@ -440,6 +440,8 @@ type Guard struct {
 	Loading func() bool
 	// Squad is what the member owns; without one, nothing acting on its own players goes through.
 	Squad func() *Squad
+	// Paid hears of every write that moved money, once LaLiga has accepted it.
+	Paid func(name string, amount int64)
 }
 
 type Squad struct {
@@ -448,6 +450,12 @@ type Squad struct {
 }
 
 func (g *Guard) loading() bool { return g.Loading != nil && g.Loading() }
+
+func (g *Guard) paid(name string, amount int64) {
+	if g.Paid != nil && amount != 0 {
+		g.Paid(name, amount)
+	}
+}
 
 func NewGuard(member *api.Member) *Guard {
 	return GuardOf(func() (*api.Member, error) { return member, nil })
@@ -723,6 +731,7 @@ func (g *Guard) confirm(owner, token string, allowWrites, dryRun, recheck bool) 
 		}
 		return nil, fmt.Errorf("la API ha rechazado la operacion: %w", err)
 	}
+	g.paid(entry.name, entry.args.Amount)
 	dropped := member.Invalidate(Operations[entry.name].Effects...)
 	slog.Info("write done", "operation", entry.name, "player", entry.summary.PlayerName,
 		"amount", entry.args.Amount, "method", call.Method, "path", call.Path,
@@ -1102,6 +1111,7 @@ func (g *Guard) Automatic(name string, args Args, who Player, allowWrites bool) 
 	if err != nil {
 		return nil, fmt.Errorf("la API ha rechazado la operacion: %w", err)
 	}
+	g.paid(name, args.Amount)
 	dropped := member.Invalidate(spec.Effects...)
 	slog.Info("automatic write done", "operation", name, "amount", args.Amount,
 		"player", who.Name, "cache_dropped", dropped)

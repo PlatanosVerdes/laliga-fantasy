@@ -65,6 +65,7 @@ type Profile struct {
 	OrderEndingsFile string
 	DismissedFile    string
 	RewardFile       string
+	SpendFile        string
 
 	configRoot, stateRoot, cacheRoot string
 }
@@ -118,6 +119,7 @@ func (p *Profile) fill() {
 	p.OrderEndingsFile = filepath.Join(p.StateDir, "order_endings.json")
 	p.DismissedFile = filepath.Join(p.StateDir, "dismissed.json")
 	p.RewardFile = filepath.Join(p.StateDir, "daily_reward.json")
+	p.SpendFile = filepath.Join(p.StateDir, "unlogged_spend.json")
 }
 
 func ActiveProfile() Profile { return ProfileFor(Active()) }

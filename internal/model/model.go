@@ -188,6 +188,8 @@ type State struct {
 	Starred map[string]bool
 	Raids   map[string]bool
 	House   rules.League
+	// OwnUnlogged is what our team paid that the league log does not show.
+	OwnUnlogged float64
 }
 
 // BuildLive is Build with the futbolfantasy half fetched and matched in Go, which is what

@@ -41,6 +41,7 @@ import (
 	"github.com/PlatanosVerdes/laliga-fantasy/internal/schedule"
 	"github.com/PlatanosVerdes/laliga-fantasy/internal/server"
 	"github.com/PlatanosVerdes/laliga-fantasy/internal/services"
+	"github.com/PlatanosVerdes/laliga-fantasy/internal/spend"
 	"github.com/PlatanosVerdes/laliga-fantasy/internal/state"
 	"github.com/PlatanosVerdes/laliga-fantasy/internal/writes"
 )
@@ -338,6 +339,18 @@ func cmdServe(args []string) error {
 	}
 	guard.Loading = world.Loading
 	guard.Squad = func() *writes.Squad { return squadOf(world.Universe()) }
+	guard.Paid = func(name string, amount int64) {
+		if guard.Rehearsal || !spend.Unlogged[name] {
+			return
+		}
+		member, err := ensureMember()
+		if err == nil {
+			err = spend.Open(config.Default()).Add(member.LeagueID(), float64(amount))
+		}
+		if err != nil {
+			slog.Warn("unlogged spend not recorded", "operation", name, "reason", err.Error())
+		}
+	}
 
 	// The daily reward: 100.000 that no rival is competing for, and the only way to lose it is
 	// to forget. It does not go through the standing instructions because it authorises nothing
@@ -883,7 +896,8 @@ func cmdModel(args []string) error {
 // BuildLive. A missing file is not an error: no instructions is a perfectly good state.
 func loadState(leagueID string) model.State {
 	state := model.State{Starred: map[string]bool{}, Raids: map[string]bool{},
-		House: rules.Open(config.Default()).For(leagueID)}
+		House:       rules.Open(config.Default()).For(leagueID),
+		OwnUnlogged: spend.Open(config.Default()).Total(leagueID)}
 	armed, err := policies.Open(config.Default()).Load()
 	if err == nil {
 		for id, policy := range armed {
