@@ -66,6 +66,6 @@ bypass the futbolfantasy cache, `-v` for verbose logs.
 | [Internals](docs/internals.md) | Code layout and notes on the API |
 | [Running in Docker](deploy/docker.md) | The container, its endpoints and write flags |
 
-Design notes: [clauses](docs/clauses.md), [clause window](docs/clause-window.md),
+Design notes: [calendar](docs/calendar.md), [clauses](docs/clauses.md), [clause window](docs/clause-window.md),
 [shield](docs/shield.md), [daily reward](docs/daily-reward.md), [state](docs/state.md),
 [multi-tenant](docs/multi-tenant.md), [phase 3](docs/phase-3.md).
