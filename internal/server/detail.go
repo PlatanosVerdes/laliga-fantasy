@@ -1142,11 +1142,3 @@ func shortStamp(stamp string) string {
 	}
 	return when.Local().Format("02/01 15:04")
 }
-
-func shortStamp(stamp string) string {
-	when, err := time.Parse(time.RFC3339, stamp)
-	if err != nil {
-		return stamp
-	}
-	return when.Local().Format("02/01 15:04")
-}
