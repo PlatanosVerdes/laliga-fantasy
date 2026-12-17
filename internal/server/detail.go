@@ -560,7 +560,7 @@ func (s *Server) actions(player map[string]any, rows []map[string]any,
 // change it or to take it back — offering "Pujar" again would be offering a button that
 // cannot work.
 // shieldActions is the shield button for a player of yours. With the round's two shields
-// spent, "Blindar 24h" would only be refused, so it says so and offers the next round instead.
+// spent, "ahora" would only be refused, so it says so and offers the next round instead.
 func shieldActions(id string, slot any, shielded bool, suggested, because string, now time.Time,
 	budgetAt func(time.Time) shieldBudget) []map[string]any {
 	at := now
@@ -568,10 +568,6 @@ func shieldActions(id string, slot any, shielded bool, suggested, because string
 		at = when
 	}
 	budget := budgetAt(at)
-	label := "Blindar 24h"
-	if shielded {
-		label = "Programar otro blindaje"
-	}
 	nowAllowed := !shielded
 	actions := []map[string]any{}
 	if budget.Known && budget.Left() <= 0 {
@@ -598,11 +594,11 @@ func shieldActions(id string, slot any, shielded bool, suggested, because string
 		if !found {
 			return actions
 		}
-		label, nowAllowed = "Programar otro blindaje", false
+		nowAllowed = false
 		suggested, because = at.Format(time.RFC3339), "round"
 	}
 	return append(actions, map[string]any{"op": "shield", "kind": "prompt",
-		"label": label, "player_id": id, "player_team_id": slot,
+		"label": "Blindar", "player_id": id, "player_team_id": slot,
 		"suggested": suggested, "because": because, "now_allowed": nowAllowed,
 		"budget": budget})
 }

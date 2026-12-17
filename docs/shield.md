@@ -103,7 +103,7 @@ already is, naming the hour the current one runs out, because the second advert 
 nothing.
 
 `fantasy raid list` and the page's two clause sections show the window. The drawer of one of
-your own players has one button, "Blindar 24h", because buying it and scheduling it are the same
+your own players has one button, "Blindar", because buying it and scheduling it are the same
 decision taken at different hours: it asks when, with the reopening already filled in, and
 "ahora" is one of the answers — that one goes through the two-step confirmation, since it is a
 write.

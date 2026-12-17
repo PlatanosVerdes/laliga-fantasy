@@ -9,7 +9,7 @@ import (
 	"github.com/PlatanosVerdes/laliga-fantasy/internal/state"
 )
 
-// With the round's two shields spent the card must not offer "Blindar 24h", which the API would
+// With the round's two shields spent the card must not offer to shield now, which the API would
 // refuse: it says the round is full and books the next one instead.
 func TestFullRoundOffersOnlyTheNextOne(t *testing.T) {
 	now := time.Date(2026, 10, 8, 18, 0, 0, 0, time.UTC)
@@ -33,7 +33,7 @@ func TestFullRoundOffersOnlyTheNextOne(t *testing.T) {
 		t.Errorf("la nota tiene que decir que la jornada esta llena: %v", actions[0])
 	}
 	button := actions[1]
-	if button["label"] != "Programar otro blindaje" || button["now_allowed"] != false {
+	if button["label"] != "Blindar" || button["now_allowed"] != false {
 		t.Errorf("solo se puede programar para la siguiente: %v", button)
 	}
 	when, err := time.Parse(time.RFC3339, button["suggested"].(string))
@@ -52,7 +52,7 @@ func TestRoundWithRoomStillShieldsNow(t *testing.T) {
 		return shieldBudget{Known: true, Round: round, Limit: 2,
 			Used: []state.ShieldUse{{Player: "Pedri", At: now}}}
 	})
-	if len(actions) != 1 || actions[0]["label"] != "Blindar 24h" || actions[0]["now_allowed"] != true {
+	if len(actions) != 1 || actions[0]["label"] != "Blindar" || actions[0]["now_allowed"] != true {
 		t.Errorf("con un blindaje libre se ofrece blindar ya: %v", actions)
 	}
 }
