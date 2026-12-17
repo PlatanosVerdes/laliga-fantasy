@@ -245,6 +245,34 @@ func (s *State) ShieldQuota(at time.Time) (schedule.Round, []ShieldUse, bool) {
 	return round, used, true
 }
 
+// RivalCash is each rival's estimated cash, by team.
+func (s *State) RivalCash() map[string]float64 {
+	s.mu.RLock()
+	universe := s.universe
+	s.mu.RUnlock()
+	out := map[string]float64{}
+	if universe == nil {
+		return out
+	}
+	for id, team := range universe.LeagueTeams {
+		if team != nil && (universe.MyTeamID == nil || id != *universe.MyTeamID) {
+			out[id] = team.EstimatedCash
+		}
+	}
+	return out
+}
+
+// ShieldRoom is what an automatic shield bought now would be judged against.
+func (s *State) ShieldRoom(now time.Time) policies.ShieldRoom {
+	room := policies.ShieldRoom{Window: s.ClauseWindow(now)}
+	round, used, ok := s.ShieldQuota(now)
+	room.Known, room.Round, room.Used = ok, round, len(used)
+	for _, cash := range s.RivalCash() {
+		room.Richest = max(room.Richest, cash)
+	}
+	return room
+}
+
 // SchedulePayload is the narrow view the scheduler reads.
 func (s *State) SchedulePayload() schedule.Payload {
 	s.mu.RLock()
@@ -273,9 +301,12 @@ func (s *State) SchedulePayload() schedule.Payload {
 	if armed, err := policies.Open(s.profile()).Load(); err == nil {
 		payload.Policies = make(map[string]schedule.Policy, len(armed))
 		for id, policy := range armed {
-			entry := schedule.Policy{Raid: policy.Raid}
+			entry := schedule.Policy{Raid: policy.Raid, AutoShield: policy.AutoShield}
 			if policy.Shield {
 				entry.ShieldAt = policy.ShieldAt
+			}
+			if policy.AutoShield && payload.ClauseOpens == "" {
+				payload.ClauseOpens = s.ClauseWindow(time.Now()).OpensAt
 			}
 			payload.Policies[id] = entry
 		}

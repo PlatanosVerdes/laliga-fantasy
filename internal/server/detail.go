@@ -253,7 +253,8 @@ func (s *Server) detail(writer http.ResponseWriter, request *http.Request) {
 var actionGroups = map[string]string{
 	"accept_offer": "oferta", "decline_offer": "oferta",
 	"always": "mercado", "sell_to_market": "mercado", "withdraw": "mercado",
-	"raise_clause": "clausula", "shield": "clausula", "cancel_shield": "clausula",
+	"raise_clause": "clausula", "shield": "clausula",
+	"cancel_shield": "clausula", "auto_shield": "clausula",
 	"bid": "fichar", "modify_bid": "fichar", "cancel_bid": "fichar", "buy_offer": "fichar", "change_offer": "fichar",
 	"cancel_offer": "fichar", "direct_offer": "fichar", "raid": "fichar", "pay_clause": "fichar",
 }
@@ -417,7 +418,7 @@ func (s *Server) actions(player map[string]any, rows []map[string]any,
 				continue
 			}
 			take, why := offerAdvice(rows, id, float64(amount), number(player["value"]), budget,
-				s.state.ClauseWindow(time.Now()), s.rivalBank())
+				s.state.ClauseWindow(time.Now()), s.state.RivalCash())
 			actions = append(actions,
 				map[string]any{"op": "accept_offer", "label": label, "kind": "confirm",
 					"offer_id": text(offer["id"]), "market_id": listing["market_id"],
@@ -468,6 +469,7 @@ func (s *Server) actions(player map[string]any, rows []map[string]any,
 		}
 		actions = append(actions, shieldActions(id, player["player_team_id"], shielded,
 			suggested, because, time.Now(), s.shieldBudget)...)
+		actions = append(actions, autoShieldAction(id, rows, armed, s.state.ShieldRoom))
 
 	case text(listing["kind"]) == "libre":
 		suggested := number(player["ideal_bid"])
@@ -603,6 +605,28 @@ func shieldActions(id string, slot any, shielded bool, suggested, because string
 		"label": label, "player_id": id, "player_team_id": slot,
 		"suggested": suggested, "because": because, "now_allowed": nowAllowed,
 		"budget": budget})
+}
+
+// autoShieldAction is the autoblindaje switch, with what the plan would do about him now.
+func autoShieldAction(id string, rows []map[string]any, armed map[string]policies.Policy,
+	room func(time.Time) policies.ShieldRoom) map[string]any {
+	on := armed[id].AutoShield
+	action := map[string]any{"op": "auto_shield", "kind": "toggle", "label": "Autoblindaje",
+		"player_id": id, "on": on}
+	if !on {
+		return action
+	}
+	for _, row := range policies.AutoShieldPlan(rows, armed, room(time.Now())) {
+		if text(row["player_id"]) != id {
+			continue
+		}
+		action["status"] = text(row["why"])
+		if text(row["action"]) == "blindar" {
+			action["status"] = "se blinda solo en el próximo ciclo: su cláusula se puede pagar"
+		}
+		break
+	}
+	return action
 }
 
 func bidActions(listing map[string]any, suggested float64) []map[string]any {
@@ -1109,21 +1133,6 @@ func raiseToSafe(value, clause float64) int64 {
 		return 0
 	}
 	return int64(missing / writes.ClauseFactor)
-}
-
-// rivalBank is each rival's estimated cash, for the moves that would pay one of them.
-func (s *Server) rivalBank() advice.RivalBank {
-	out := advice.RivalBank{}
-	universe := s.state.Universe()
-	if universe == nil {
-		return out
-	}
-	for id, team := range universe.LeagueTeams {
-		if team != nil && (universe.MyTeamID == nil || id != *universe.MyTeamID) {
-			out[id] = team.EstimatedCash
-		}
-	}
-	return out
 }
 
 func shortStamp(stamp string) string {

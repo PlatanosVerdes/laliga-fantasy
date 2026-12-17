@@ -18,7 +18,8 @@ import (
 // offers, clauses, shields, raids, stars, the lineup and the necroporra vote.
 var operations = map[string]bool{
 	"/api/bid/prepare": true, "/api/bid/confirm": true, "/api/always": true,
-	"/api/raid": true, "/api/raid/cancel": true, "/api/shield": true, "/api/shield/cancel": true,
+	"/api/raid": true, "/api/raid/cancel": true, "/api/shield": true,
+	"/api/shield/cancel": true, "/api/autoshield": true,
 	"/api/dismiss": true, "/api/lineup": true, "/api/favourite": true, "/favourite": true,
 	"/api/necroporra/vote": true,
 }

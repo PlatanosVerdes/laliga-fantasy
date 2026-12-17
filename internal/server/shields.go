@@ -46,13 +46,8 @@ func (s *Server) shieldBudget(at time.Time) shieldBudget {
 	if err != nil {
 		return budget
 	}
-	for _, id := range policies.SortedIDs(armed) {
-		for _, stamp := range armed[id].ShieldTimes() {
-			when, err := time.Parse(time.RFC3339, stamp)
-			if err == nil && round.Contains(when) {
-				budget.Booked = append(budget.Booked, state.ShieldUse{Player: armed[id].Name, At: when})
-			}
-		}
+	for _, booking := range policies.Booked(armed, round) {
+		budget.Booked = append(budget.Booked, state.ShieldUse{Player: booking.Name, At: booking.At})
 	}
 	return budget
 }

@@ -80,3 +80,36 @@ func TestShieldRound(t *testing.T) {
 		t.Error("past the calendar there is no round to count against")
 	}
 }
+
+// Autoblindaje acts the moment his shield ends, his clause unlocks or the window reopens, so all
+// three wake the engine, and only for a player of mine with the switch on.
+func TestDeadlinesWakeForAutoShield(t *testing.T) {
+	t.Parallel()
+	now := at(t, "2026-12-17T12:00:00+01:00")
+	ends := "2026-12-17T18:00:00+01:00"
+	unlocks := "2026-12-17T20:00:00+01:00"
+	cases := []struct {
+		name   string
+		player Player
+		policy Policy
+		want   int
+	}{
+		{"mine with the switch on", Player{ID: "1", Name: "A", IsMine: true,
+			ShieldUntil: &ends, ClauseUntil: &unlocks}, Policy{AutoShield: true}, 3},
+		{"switch off", Player{ID: "1", Name: "A", IsMine: true,
+			ShieldUntil: &ends, ClauseUntil: &unlocks}, Policy{}, 0},
+		{"not mine any more", Player{ID: "1", Name: "A",
+			ShieldUntil: &ends, ClauseUntil: &unlocks}, Policy{AutoShield: true}, 0},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			payload := Payload{Players: []Player{test.player},
+				Policies:    map[string]Policy{"1": test.policy},
+				ClauseOpens: "2026-12-19T16:15:00+01:00"}
+			if found := Deadlines(payload, now, now); len(found) != test.want {
+				t.Errorf("deadlines %+v, want %d", found, test.want)
+			}
+		})
+	}
+}

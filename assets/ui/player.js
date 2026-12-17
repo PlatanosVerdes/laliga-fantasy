@@ -2,7 +2,7 @@ import {html, useState, useEffect, panel} from './lib.js';
 import {Face, Tags, Role, Crest, Countdown, Button, ShieldMark, Switch, Icon} from './components.js';
 import {dec, mny, fmt, signed, exact, group, digits, whenShort, since, health} from './format.js';
 import {getJSON, postJSON, useStamp} from './api.js';
-import {runAction, toggleAlways} from './actions.js';
+import {runAction, toggleAlways, toggleAutoShield} from './actions.js';
 import {StarAct, CompareButton} from './view.js';
 
 const weekClass = (w) => {
@@ -230,6 +230,31 @@ function AlwaysBlock({a, player, lead}) {
     ${error ? html`<p class="bid-error">${error}</p>` : null}`;
 }
 
+// Autoblindaje: one switch, and below it what the plan is waiting for while it is on.
+function AutoShieldBlock({a, player}) {
+  const [on, setOn] = useState(!!a.on);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const flip = async () => {
+    const next = !on;
+    setBusy(true);
+    setOn(next);
+    setError('');
+    try { setOn(await toggleAutoShield(player, next)); } catch (e) { setOn(!next); setError('No he podido cambiarlo: ' + e.message); }
+    finally { setBusy(false); }
+  };
+  const tip = 'Lo blindo solo cuando su cláusula se puede pagar y algún rival tiene con qué, ' +
+    'sin quitar sitio a los blindajes que programes tú.';
+  return html`<div class="aw aw-shield">
+      <div class="aw-row">
+        <span class="aw-label">Autoblindaje <i class="aw-i" data-tip=${tip}>ⓘ</i></span>
+        <span class="aw-end"><${Switch} on=${on} disabled=${busy} label="Autoblindaje" onChange=${flip}/></span>
+      </div>
+      ${on && a.status ? html`<p class="aw-note">${a.status}</p>` : null}
+    </div>
+    ${error ? html`<p class="bid-error">${error}</p>` : null}`;
+}
+
 const FICHAR_ORDER = ['bid', 'modify_bid', 'cancel_bid', 'buy_offer', 'change_offer', 'cancel_offer', 'direct_offer', 'raid', 'pay_clause'];
 const GROUPS = [['oferta', 'Oferta'], ['mercado', 'Mercado'], ['clausula', 'Cláusula'], ['fichar', 'Fichar']];
 
@@ -267,9 +292,10 @@ function Actions({data, reopen}) {
       continue;
     }
     const order = (a) => FICHAR_ORDER.indexOf(a.op);
-    const rest = mine.filter((a) => a.kind !== 'note' && a.op !== 'always' && a.op !== 'cancel_shield')
+    const rest = mine.filter((a) => a.kind !== 'note' && !['always', 'cancel_shield', 'auto_shield'].includes(a.op))
       .sort((one, two) => key === 'fichar' ? order(one) - order(two) : 0);
     const always = mine.find((a) => a.op === 'always');
+    const autoShield = mine.find((a) => a.op === 'auto_shield');
     const cancels = mine.filter((a) => a.op === 'cancel_shield');
     const cancelFor = (note) => cancels.find((c) => note.deadline && c.at === note.deadline);
     const cancelLink = (c) => html` <button type="button" class="pc-link" onClick=${() => run(c)}>cancelar</button>`;
@@ -277,6 +303,7 @@ function Actions({data, reopen}) {
       <div class="pc-gl">${title}</div>
       ${rest.length && !always ? html`<div class="pc-gb drawer-actions pc-acts">${rest.map((a) => button(a))}</div>` : null}
       ${always ? html`<${AlwaysBlock} a=${always} player=${p} lead=${rest.map((a) => button(a))}/>` : null}
+      ${autoShield ? html`<${AutoShieldBlock} a=${autoShield} player=${p}/>` : null}
       ${mine.filter((a) => a.kind === 'note').map((a) => html`<${Note} a=${a} extra=${cancelFor(a) ? cancelLink(cancelFor(a)) : null}/>`)}
       ${cancels.filter((c) => !mine.some((a) => a.kind === 'note' && a.deadline === c.at))
         .map((c) => html`<p class="pc-info">Blindaje programado ${whenShort(c.at)}${cancelLink(c)}</p>`)}

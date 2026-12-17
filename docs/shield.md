@@ -71,6 +71,30 @@ suggests the instant the window reopens, and `policies.ShieldPlan` acts on the h
 It never spends money, which is why it is not in `Spends` and needs no cap: what is being
 authorised is the moment.
 
+## Autoblindaje
+
+A booked shield needs somebody to pick the hour. Autoblindaje is the standing version: a switch
+on one of your own players (`policies.Policy.auto_shield`, `POST /api/autoshield {id, name,
+on}`) that leaves the hour to the server. `policies.AutoShieldPlan` runs in the same enforce
+cycle as the booked shields and buys one only when it is worth something:
+
+- he is yours, not shielded already, and his clause is not locked;
+- the clause window is open, so a rival could pay it right now;
+- some rival could pay it: his clause is within the richest rival's reconstructed cash;
+- there is no shield booked by hand on him, which keeps its own hour;
+- the round has a shield left once the log's and every booked one in it are counted, so an
+  automatic shield never takes the place a booked one needs.
+
+Otherwise the row says what it is waiting for, and the card shows that line under the switch.
+One automatic shield per cycle, the lowest clause first, since more rivals can pay it; the next
+cycle judges the rest again, which is also how a player is shielded again when his cover runs
+out. The switch stays on after a shield: it is a state, not an appointment.
+
+His shield ending, his clause unlocking and the clause window reopening are deadlines for the
+engine; the cycle then waits out the last seconds and acts on the other side of the instant. Anything else that changes the answer — the switch turned
+on, a rival's cash growing — waits for the next rebuild: at once when the league log moved, at
+most `schedule.Ceiling` (15 min) otherwise.
+
 ## In the tool
 
 `internal/writes` has the operation (`shield_player`) and it goes through the same two-step

@@ -337,6 +337,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/dismiss", s.dismiss)
 	mux.HandleFunc("/api/shield", s.shield)
 	mux.HandleFunc("/api/shield/cancel", s.cancelShield)
+	mux.HandleFunc("/api/autoshield", s.autoShield)
 	mux.HandleFunc("/api/bid/prepare", s.prepare)
 	mux.HandleFunc("/api/bid/room", s.room)
 	mux.HandleFunc("/api/bid/confirm", s.confirm)

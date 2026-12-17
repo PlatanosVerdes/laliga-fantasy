@@ -120,7 +120,7 @@ does. `/healthz` reports how much life it has left, so a blackbox probe against 
 | `/refresh` | force a refresh now |
 | `/api/session` | POST the pasted redirect (or a `tokens.json`) when there is no session |
 | `/api/bid/prepare` · `/api/bid/confirm` | the two steps of every operation that moves money |
-| `/api/always` · `/api/raid` · `/api/favourite` | standing instructions and stars |
+| `/api/always` · `/api/raid` · `/api/autoshield` · `/api/favourite` | standing instructions and stars |
 
 ## What it is allowed to do
 

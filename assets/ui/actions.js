@@ -49,6 +49,13 @@ export async function toggleAlways(player) {
   return !!data.always_listed;
 }
 
+// Autoblindaje, switched on or off. It buys nothing by itself, so it goes in one step.
+export async function toggleAutoShield(player, on) {
+  const data = await postJSON('/api/autoshield', {id: player.id, name: player.name, on});
+  changed();
+  return !!data.auto_shield;
+}
+
 // A view's button, as render/viewmodel.go described it.
 export async function runAct(a, origin = null) {
   const x = a.args || {};

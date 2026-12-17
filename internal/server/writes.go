@@ -398,6 +398,38 @@ func (s *Server) cancelShield(writer http.ResponseWriter, request *http.Request)
 	s.json(writer, http.StatusOK, map[string]any{"id": id, "shield": false})
 }
 
+func (s *Server) autoShield(writer http.ResponseWriter, request *http.Request) {
+	if request.Method != http.MethodPost {
+		s.json(writer, http.StatusMethodNotAllowed, map[string]any{"error": "solo POST"})
+		return
+	}
+	body := s.body(request)
+	id := text(body["id"])
+	if id == "" {
+		s.json(writer, http.StatusBadRequest, map[string]any{"error": "falta el id"})
+		return
+	}
+	name := text(body["name"])
+	on := truthy(body["on"])
+	store := policies.Open(s.profile())
+	var err error
+	if on {
+		_, err = store.Set(id, func(policy *policies.Policy) {
+			policy.Name = name
+			policy.AutoShield = true
+		})
+	} else {
+		err = store.Clear(id, "auto_shield")
+	}
+	if err != nil {
+		s.json(writer, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	slog.Info("instruction set", "player_id", id, "player", name, "auto_shield", on)
+	s.settle("auto_shield")
+	s.json(writer, http.StatusOK, map[string]any{"id": id, "auto_shield": on})
+}
+
 // prepare is step one of every money operation: it builds the call, checks it against the
 // current cash and squad, and hands back a token plus everything a person needs to judge it.
 func (s *Server) prepare(writer http.ResponseWriter, request *http.Request) {
