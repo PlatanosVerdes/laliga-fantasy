@@ -248,15 +248,7 @@ func (s *Server) cancelRaid(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 
-	// Nothing else armed on him means the whole entry goes, so the file does not fill up with
-	// instructions that say nothing.
-	if !entry.AlwaysList && entry.MinPrice == nil && entry.AcceptAbove == nil && !entry.AutoSell {
-		err = policies.Open(s.profile()).Remove(id)
-	} else {
-		_, err = policies.Open(s.profile()).Set(id, func(policy *policies.Policy) { policy.Raid = false },
-			"max_pay")
-	}
-	if err != nil {
+	if err = policies.Open(s.profile()).Clear(id, "raid"); err != nil {
 		s.json(writer, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 		return
 	}
