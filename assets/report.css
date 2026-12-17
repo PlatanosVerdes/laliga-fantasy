@@ -373,7 +373,12 @@ button.danger:hover{background:color-mix(in srgb,var(--critical) 12%,transparent
 .shield-help{font-size:13px;color:var(--ink-2);margin:8px 0 0}
 .shield-quota{font-size:13px;margin:10px 0 0;color:var(--ink-2)}
 .shield-quota.full{color:var(--warning)}
-.shield-when input{height:44px;width:100%;min-width:0}
+/* iOS Safari gives datetime-local an intrinsic width and centred text unless its own look is
+   dropped: then it overflows the card and sits off the label. */
+.shield-when input{-webkit-appearance:none;appearance:none;display:block;height:44px;width:100%;
+  min-width:0;max-width:100%;text-align:left}
+.shield-when input::-webkit-date-and-time-value{text-align:left;margin:0}
+.shield-when input::-webkit-datetime-edit{padding:0}
 
 .pitch-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
 .pitch-bar label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
