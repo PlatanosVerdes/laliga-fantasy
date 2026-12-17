@@ -189,7 +189,7 @@ func Deadlines(payload Payload, now time.Time, after time.Time) []Deadline {
 			if when, ok := parse(policy.ShieldAt); ok {
 				add(when, "toca blindar a "+player.Name)
 			}
-			if when, ok := parse(player.ShieldUntil); ok && guarded {
+			if when, ok := parse(player.ShieldUntil); ok && (policy.Raid || guarded) {
 				add(when, "acaba el blindaje de "+player.Name)
 			}
 		}

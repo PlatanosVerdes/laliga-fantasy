@@ -480,10 +480,7 @@ func (s *Server) actions(player map[string]any, rows []map[string]any,
 
 	case text(player["owner"]) != "":
 		owner := text(player["owner"])
-		if truthy(player["shielded"]) {
-			actions = append(actions, map[string]any{"op": "note", "kind": "note",
-				"label": owner + " lo tiene blindado: no se puede clausular"})
-		} else {
+		{
 			suggested := 0.0
 			if policy.MaxPay != nil {
 				suggested = *policy.MaxPay
@@ -496,11 +493,19 @@ func (s *Server) actions(player map[string]any, rows []map[string]any,
 			if policy.Raid {
 				label = "Cambiar clausulazo programado"
 			}
+			note := "Se paga en cuanto se libere la clausula, y solo si sigue por " +
+				"debajo de este importe."
+			// The raid waits out a shield on its own, so a shield is a later hour, not a no.
+			if truthy(player["shielded"]) {
+				note = owner + " lo tiene blindado"
+				if until := text(player["shielded_until"]); until != "" {
+					note += " hasta " + shortStamp(until)
+				}
+				note += ": se paga en cuanto acabe, y solo si sigue por debajo de este importe."
+			}
 			actions = append(actions, map[string]any{"op": "raid", "kind": "amount",
 				"label": label, "player_id": id, "on": policy.Raid,
-				"suggested": int64(suggested),
-				"note": "Se paga en cuanto se libere la clausula, y solo si sigue por " +
-					"debajo de este importe."})
+				"suggested": int64(suggested), "note": note})
 		}
 		// A direct offer goes against his listing: with no listing there is nothing to
 		// make an offer on.
@@ -1128,4 +1133,12 @@ func raiseToSafe(value, clause float64) int64 {
 		return 0
 	}
 	return int64(missing / writes.ClauseFactor)
+}
+
+func shortStamp(stamp string) string {
+	when, err := time.Parse(time.RFC3339, stamp)
+	if err != nil {
+		return stamp
+	}
+	return when.Local().Format("02/01 15:04")
 }
