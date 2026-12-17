@@ -254,7 +254,7 @@ var actionGroups = map[string]string{
 	"accept_offer": "oferta", "decline_offer": "oferta",
 	"always": "mercado", "sell_to_market": "mercado", "withdraw": "mercado",
 	"raise_clause": "clausula", "shield": "clausula",
-	"cancel_shield": "clausula", "auto_shield": "clausula",
+	"cancel_shield": "clausula", "auto_shield": "clausula", "cancel_raise": "clausula",
 	"bid": "fichar", "modify_bid": "fichar", "cancel_bid": "fichar", "buy_offer": "fichar", "change_offer": "fichar",
 	"cancel_offer": "fichar", "direct_offer": "fichar", "raid": "fichar", "pay_clause": "fichar",
 }
@@ -433,11 +433,9 @@ func (s *Server) actions(player map[string]any, rows []map[string]any,
 		// nothing when it is already there. Half his market value was a number with no argument
 		// behind it, and it contradicted the same page two sections up: over SafeMargin nobody in
 		// the league gains by paying it, so there is nothing to buy.
-		actions = append(actions, map[string]any{"op": "raise_clause",
-			"label": "Subir cláusula", "kind": "amount",
-			"player_team_id": player["player_team_id"],
-			"safe_margin":    advice.SafeMargin,
-			"suggested":      raiseToSafe(number(player["value"]), number(player["clause"]))})
+		actions = append(actions, raiseActions(player, policy,
+			raiseToSafe(number(player["value"]), number(player["clause"])), time.Now(),
+			s.state.ClauseWindow)...)
 
 		// The shield lasts 24h and lapses on its own, so what is left to decide is when the next
 		// ones start: they are booked in a queue, two per matchday at most.

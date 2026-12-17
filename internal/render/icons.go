@@ -45,6 +45,8 @@ var outcomeMarks = map[string]outcomeMark{
 	"cancelada": {"x", "muted", "cancelada"},
 	// Scheduled clausulazos.
 	"pagar_clausula": {"coin", "good", "se paga ahora"},
+	"subir_clausula": {"up", "good", "se sube ahora"},
+	"subida":         {"up", "good", "subida"},
 	"esperando":      {"clock", "muted", "esperando a que se abra"},
 	"bloqueada":      {"shield", "muted", "blindado"},
 	"sin_saldo":      {"wallet", "warn", "sin saldo"},

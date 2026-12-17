@@ -93,3 +93,47 @@ func TestClauseWindowWithNoCalendarDoesNotRefuse(t *testing.T) {
 		t.Error("sin fixtures no hay motivo para cerrar nada")
 	}
 }
+
+func TestFirstPayable(t *testing.T) {
+	t.Parallel()
+	now := at(t, "2026-12-17T12:00:00+01:00")
+	kickoff := "2026-12-18T21:00:00+01:00"
+	shutFrom := at(t, "2026-12-17T21:00:00+01:00")
+	window := func(when time.Time) Window {
+		if !when.Before(shutFrom) && when.Before(at(t, kickoff)) {
+			return Window{OpensAt: kickoff}
+		}
+		return Window{Open: true}
+	}
+	cases := []struct {
+		name          string
+		lock, shield  string
+		want, because string
+	}{
+		{"payable now", "", "", "2026-12-17T12:00:00+01:00", ""},
+		{"his lock ends while the window is open", "2026-12-17T19:01:00+01:00", "",
+			"2026-12-17T19:01:00+01:00", "lock"},
+		{"the later of lock and shield", "2026-12-17T15:00:00+01:00", "2026-12-17T16:30:00+01:00",
+			"2026-12-17T16:30:00+01:00", "shield"},
+		{"a lock ending inside the shut hours waits for the reopening",
+			"2026-12-18T09:00:00+01:00", "", kickoff, "window"},
+		{"a shield past the reopening", "", "2026-12-19T10:00:00+01:00",
+			"2026-12-19T10:00:00+01:00", "shield"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			var lock, shield time.Time
+			if test.lock != "" {
+				lock = at(t, test.lock)
+			}
+			if test.shield != "" {
+				shield = at(t, test.shield)
+			}
+			got, because := FirstPayable(now, lock, shield, window)
+			if !got.Equal(at(t, test.want)) || because != test.because {
+				t.Errorf("got %s %q, want %s %q", got, because, test.want, test.because)
+			}
+		})
+	}
+}

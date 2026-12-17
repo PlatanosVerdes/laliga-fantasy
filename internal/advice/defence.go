@@ -50,6 +50,7 @@ func ClausePlan(universe Row, cash float64) Row {
 	rates := SquadRates(players)
 	shortOf := positionGaps(players)
 	xiNow, _, _ := bestEleven(mine)
+	drops := ElevenDrops(mine)
 
 	rows := []Row{}
 	for _, player := range mine {
@@ -58,8 +59,7 @@ func ClausePlan(universe Row, cash float64) Row {
 			continue
 		}
 		threats, margin := ClauseThreats(player, teams, rates)
-		after, _, _ := bestEleven(without(mine, text(player["id"])))
-		drop := xiNow - after
+		drop := drops[text(player["id"])]
 
 		row := merge(player, Row{
 			"clause_margin":   margin,
@@ -139,6 +139,18 @@ func ClausePlan(universe Row, cash float64) Row {
 		total += pay
 	}
 	return Row{"rows": rows, "spend": total, "cash_left": left, "xi_now": xiNow}
+}
+
+// ElevenDrops is what losing each of my players costs the pitch: the drop in the best legal eleven.
+func ElevenDrops(mine []Row) map[string]float64 {
+	full, _, _ := bestEleven(mine)
+	out := make(map[string]float64, len(mine))
+	for _, player := range mine {
+		id := text(player["id"])
+		after, _, _ := bestEleven(without(mine, id))
+		out[id] = full - after
+	}
+	return out
 }
 
 // RaidRisk estimates the chance somebody pays this clause once the window opens.

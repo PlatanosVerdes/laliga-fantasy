@@ -48,6 +48,9 @@ type Policy struct {
 	ShieldQueue []string `json:"shield_queue,omitempty"`
 	// AutoShield is a standing switch, unlike Shield: see AutoShieldPlan.
 	AutoShield bool `json:"auto_shield,omitempty"`
+	// RaiseAt and RaiseAmount book one clause raise on a player of yours: see RaisePlan.
+	RaiseAt     *string  `json:"raise_at,omitempty"`
+	RaiseAmount *float64 `json:"raise_amount,omitempty"`
 }
 
 // What counts as a good offer, when you would rather not pick a number: the highest of three
@@ -585,28 +588,33 @@ func spendDown(queue []Row, cash float64) []Row {
 		}
 		return number(queue[one]["clause"]) < number(queue[two]["clause"])
 	})
+	return spendAlong(queue, cash, "pagar_clausula", func(row Row, left float64) string {
+		return fmt.Sprintf("abierta a %s, por debajo de tu limite de %s; rinde %.2f pts "+
+			"por millon y quedarian %s", money(int64(number(row["amount"]))),
+			money(int64(number(row["max_pay"]))), number(row["ppm_at_clause"]), money(int64(left)))
+	})
+}
 
+// spendAlong pays an ordered queue while the balance lasts: whoever no longer fits stands down
+// with what is ahead of him, and the balance never goes below zero.
+func spendAlong(queue []Row, cash float64, ready string, why func(row Row, left float64) string) []Row {
 	remaining := cash
 	var ahead []string
 	out := make([]Row, 0, len(queue))
 	for _, row := range queue {
-		clause := number(row["clause"])
-		ceiling := int64(number(row["max_pay"]))
-		if clause > remaining {
-			why := fmt.Sprintf("cuesta %s y te quedan %s", money(int64(clause)),
+		cost := number(row["amount"])
+		if cost > remaining {
+			short := fmt.Sprintf("cuesta %s y te quedan %s", money(int64(cost)),
 				money(int64(remaining)))
 			if len(ahead) > 0 {
-				why += ": antes va " + strings.Join(ahead, ", ")
+				short += ": antes va " + strings.Join(ahead, ", ")
 			}
-			out = append(out, merge(row, Row{"action": "sin_saldo", "why": why}))
+			out = append(out, merge(row, Row{"action": "sin_saldo", "why": short}))
 			continue
 		}
-		remaining -= clause
-		out = append(out, merge(row, Row{"action": "pagar_clausula",
-			"queue_position": len(ahead) + 1,
-			"why": fmt.Sprintf("abierta a %s, por debajo de tu limite de %s; rinde %.2f pts "+
-				"por millon y quedarian %s", money(int64(clause)), money(ceiling),
-				number(row["ppm_at_clause"]), money(int64(remaining)))}))
+		remaining -= cost
+		out = append(out, merge(row, Row{"action": ready, "queue_position": len(ahead) + 1,
+			"why": why(row, remaining)}))
 		ahead = append(ahead, text(row["name"]))
 	}
 	return out
@@ -783,6 +791,8 @@ func clearOne(armed map[string]Policy, id, what string) (bool, error) {
 		entry.Shield, entry.ShieldAt, entry.ShieldQueue = false, nil, nil
 	case "auto_shield":
 		entry.AutoShield = false
+	case "raise":
+		entry.RaiseAt, entry.RaiseAmount = nil, nil
 	case "listing":
 		entry.AlwaysList, entry.AutoSell = false, false
 		entry.MinPrice, entry.AcceptAbove = nil, nil
@@ -801,7 +811,7 @@ func clearOne(armed map[string]Policy, id, what string) (bool, error) {
 func (p Policy) silent() bool {
 	return !p.AlwaysList && p.MinPrice == nil && p.AcceptAbove == nil && !p.AutoSell &&
 		!p.Raid && p.MaxPay == nil && !p.Shield && p.ShieldAt == nil && len(p.ShieldQueue) == 0 &&
-		!p.AutoShield
+		!p.AutoShield && p.RaiseAt == nil && p.RaiseAmount == nil
 }
 
 // ShieldTimes is every shield booked on the player, soonest first.
@@ -878,8 +888,8 @@ func (s *Store) Remove(id string) error {
 	})
 }
 
-// Sold is the ids whose sell-side instructions can never run again: the player is in the
-// universe and is not yours any more. An id the universe says nothing about is left alone:
+// Sold is the ids whose sell-side instructions or booked raise can never run again: the player is
+// in the universe and is not yours any more. An id the universe says nothing about is left alone:
 // a missing player is a world that came back short, not a sale.
 //
 // A raid is not sell-side: it aims at somebody else's player, so not being yours is its
@@ -888,7 +898,7 @@ func Sold(mine map[string]bool, policies map[string]Policy) []string {
 	var stale []string
 	for _, id := range SortedIDs(policies) {
 		policy := policies[id]
-		if !policy.AlwaysList && !policy.AutoSell &&
+		if !policy.AlwaysList && !policy.AutoSell && policy.RaiseAt == nil &&
 			policy.MinPrice == nil && policy.AcceptAbove == nil {
 			continue
 		}
@@ -995,8 +1005,8 @@ type Dropped struct {
 	Amount *float64
 }
 
-// Forget drops the sell side of these instructions and reports the names it dropped. A
-// scheduled raid on the same player survives, because that one is still about to happen.
+// Forget drops the sell side and the booked raise of these instructions and reports the names it
+// dropped. A scheduled raid on the same player survives, because that one is still about to happen.
 func (s *Store) Forget(ids ...string) ([]Dropped, error) {
 	if len(ids) == 0 {
 		return nil, nil
@@ -1030,6 +1040,7 @@ func forget(armed map[string]Policy, ids []string) []Dropped {
 		}
 		entry.AlwaysList, entry.AutoSell = false, false
 		entry.MinPrice, entry.AcceptAbove = nil, nil
+		entry.RaiseAt, entry.RaiseAmount = nil, nil
 		armed[id] = entry
 	}
 	return gone

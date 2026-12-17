@@ -70,3 +70,32 @@ func Clauses(fixtures []Fixture, now time.Time) Window {
 	stamp := next.Format(time.RFC3339)
 	return Window{Blocking: stamp, OpensAt: stamp}
 }
+
+// FirstPayable is the first instant from now on at which a rival could pay his clause, and what
+// holds it until then: "lock", "shield", "window", or "" when it is payable now.
+func FirstPayable(now, lockedUntil, shieldedUntil time.Time,
+	window func(time.Time) Window) (time.Time, string) {
+	at, because := now, ""
+	for range 4 {
+		moved := false
+		for _, hold := range []struct {
+			until time.Time
+			why   string
+		}{{lockedUntil, "lock"}, {shieldedUntil, "shield"}} {
+			if hold.until.After(at) {
+				at, because, moved = hold.until, hold.why, true
+			}
+		}
+		if state := window(at); !state.Open {
+			opens, ok := parse(&state.OpensAt)
+			if !ok || !opens.After(at) {
+				return at, because
+			}
+			at, because, moved = opens, "window", true
+		}
+		if !moved {
+			break
+		}
+	}
+	return at, because
+}

@@ -7,9 +7,9 @@ package policies
 // instruction — a clause opens at 03:00 and an offer expires while you sleep — but it means the
 // limits have to be somebody else's decision, taken in advance and in writing:
 //
-//   - it only ever performs the four actions the plan marks as ready: list a player you told it
+//   - it only ever performs the five actions the plan marks as ready: list a player you told it
 //     to keep listed, accept an offer above the floor you set, pay a clause under the cap you
-//     set, buy the shield you scheduled for one of your own;
+//     set, raise one of your clauses by the amount you booked, buy the shield you scheduled;
 //   - `avisar`, `esperando`, `bloqueada`, `cancelada` and `sin_saldo` are never acted on, they are
 //     the plan saying no;
 //   - a cap per cycle, so a bug costs a bounded amount rather than a squad;
@@ -31,6 +31,7 @@ var Doable = map[string]string{
 	"poner_en_venta": "sell_to_market",
 	"aceptar_oferta": "accept_offer",
 	"pagar_clausula": "pay_clause",
+	"subir_clausula": "raise_clause",
 	"blindar":        "shield_player",
 }
 

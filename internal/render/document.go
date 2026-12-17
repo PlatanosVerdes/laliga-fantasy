@@ -31,6 +31,8 @@ type Document struct {
 	// Plan and Raids are the standing instructions' two tables, already computed.
 	Plan  []map[string]any
 	Raids []map[string]any
+	// Raises is the booked clause raises as policies.RaisePlan sees them now.
+	Raises []map[string]any
 	// Policies is the file's contents, for the two amount columns in the plan table.
 	Policies map[string]map[string]any
 	// Swaps is the "this one out, this one in" plan, computed by the advice layer.

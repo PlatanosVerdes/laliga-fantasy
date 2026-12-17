@@ -338,6 +338,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/shield", s.shield)
 	mux.HandleFunc("/api/shield/cancel", s.cancelShield)
 	mux.HandleFunc("/api/autoshield", s.autoShield)
+	mux.HandleFunc("/api/raise/schedule", s.scheduleRaise)
+	mux.HandleFunc("/api/raise/cancel", s.cancelRaise)
 	mux.HandleFunc("/api/bid/prepare", s.prepare)
 	mux.HandleFunc("/api/bid/room", s.room)
 	mux.HandleFunc("/api/bid/confirm", s.confirm)

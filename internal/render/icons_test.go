@@ -10,7 +10,7 @@ import (
 func TestEveryOutcomeHasAnIcon(t *testing.T) {
 	for _, outcome := range []string{"aceptada", "rechazada", "perdida", "caducada", "pagada",
 		"cumplida", "cancelada", "pagar_clausula", "esperando", "bloqueada", "sin_saldo",
-		"sin_limite", "ninguna"} {
+		"sin_limite", "ninguna", "subir_clausula", "subida"} {
 		mark, known := outcomeMarks[outcome]
 		if !known {
 			t.Errorf("%s has no icon", outcome)

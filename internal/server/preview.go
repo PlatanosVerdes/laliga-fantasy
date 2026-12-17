@@ -20,6 +20,7 @@ var operations = map[string]bool{
 	"/api/bid/prepare": true, "/api/bid/confirm": true, "/api/always": true,
 	"/api/raid": true, "/api/raid/cancel": true, "/api/shield": true,
 	"/api/shield/cancel": true, "/api/autoshield": true,
+	"/api/raise/schedule": true, "/api/raise/cancel": true,
 	"/api/dismiss": true, "/api/lineup": true, "/api/favourite": true, "/favourite": true,
 	"/api/necroporra/vote": true,
 }

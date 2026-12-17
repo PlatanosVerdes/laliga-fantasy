@@ -301,7 +301,8 @@ func (s *State) SchedulePayload() schedule.Payload {
 	if armed, err := policies.Open(s.profile()).Load(); err == nil {
 		payload.Policies = make(map[string]schedule.Policy, len(armed))
 		for id, policy := range armed {
-			entry := schedule.Policy{Raid: policy.Raid, AutoShield: policy.AutoShield}
+			entry := schedule.Policy{Raid: policy.Raid, AutoShield: policy.AutoShield,
+				RaiseAt: policy.RaiseAt}
 			if policy.Shield {
 				entry.ShieldAt = policy.ShieldAt
 			}

@@ -113,3 +113,32 @@ func TestDeadlinesWakeForAutoShield(t *testing.T) {
 		})
 	}
 }
+
+func TestDeadlinesWakeForABookedRaise(t *testing.T) {
+	t.Parallel()
+	now := at(t, "2026-12-18T10:00:00+01:00")
+	hour := "2026-12-18T18:58:00+01:00"
+	cases := []struct {
+		name   string
+		policy Policy
+		want   int
+	}{
+		{"a booked raise is a deadline", Policy{RaiseAt: &hour}, 1},
+		{"nothing booked, nothing to wake for", Policy{}, 0},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			payload := Payload{Players: []Player{{ID: "7", Name: "Rodri", IsMine: true}},
+				Policies: map[string]Policy{"7": test.policy}}
+			found := Deadlines(payload, now, now)
+			if len(found) != test.want {
+				t.Fatalf("deadlines %+v, want %d", found, test.want)
+			}
+			if test.want == 1 && (!found[0].At.Equal(at(t, hour)) ||
+				!strings.Contains(found[0].Why, "subir la clausula de Rodri")) {
+				t.Errorf("deadline %+v", found[0])
+			}
+		})
+	}
+}

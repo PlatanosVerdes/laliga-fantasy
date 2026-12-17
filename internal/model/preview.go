@@ -130,7 +130,7 @@ func BuildPreview(global PreviewGlobal, league PreviewLeague, member PreviewMemb
 		if err != nil {
 			return team, err
 		}
-		for _, held := range squadPlayers(squad) {
+		for _, held := range api.SquadPlayers(squad) {
 			player, ok := playerOf(text(nested(held, "playerMaster", "id")))
 			if !ok {
 				continue

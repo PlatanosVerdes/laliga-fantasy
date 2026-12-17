@@ -443,6 +443,40 @@ func (l *League) TeamSquad(teamID string, ttl time.Duration) (map[string]any, er
 	return squad, err
 }
 
+// SquadPlayers is the squad payload's players, under whichever key this version of the API uses.
+func SquadPlayers(squad map[string]any) []map[string]any {
+	for _, key := range []string{"players", "playersTeams", "teamPlayers"} {
+		if list, ok := squad[key].([]any); ok {
+			out := make([]map[string]any, 0, len(list))
+			for _, item := range list {
+				if row, ok := item.(map[string]any); ok {
+					out = append(out, row)
+				}
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+// HoldsSlot reads the member's own squad past the cache and says whether that squad slot is in it.
+func (m *Member) HoldsSlot(slot string) (bool, error) {
+	squad, err := m.League().TeamSquad(m.TeamID(), 0)
+	if err != nil {
+		return false, err
+	}
+	for _, held := range SquadPlayers(squad) {
+		id := text(held["playerTeamId"])
+		if id == "" {
+			id = text(held["id"])
+		}
+		if id == slot {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // DropSquadOlderThan drops one team's cached squad if it was read before cutoff.
 func (l *League) DropSquadOlderThan(teamID string, cutoff time.Time) bool {
 	return httpx.DropOlderThan(l.scope, urlOf(fmt.Sprintf("%s/leagues/%s/teams/%s", config.CMP,

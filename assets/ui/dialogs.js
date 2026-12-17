@@ -30,6 +30,10 @@ const MOVES_CASH = new Set(['bid', 'modify_bid', 'buy_offer', 'change_offer', 'd
 
 const usage = () => panel().usage || {op() {}, click() {}};
 
+// A datetime-local input's value for a date, in the browser's own zone.
+const pad = (n) => String(n).padStart(2, '0');
+const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+
 // A bid button of a list: the market takes a bid, a rival's sale an offer, and a bid already
 // placed is changed rather than doubled.
 export function openBid(data) {
@@ -51,6 +55,7 @@ export function openAmount(a, player) {
     name: player.name, min_bid: a.min || 0, ideal: player.ideal_bid || 0, value: player.value,
     pending: !!player.detail_pending, ideal_age: player.detail_age || '',
     raise, clause: +player.clause || 0, safe: +a.safe_margin || 0, bids: +a.bids || 0, expires: a.expires,
+    schedulable: raise && typeof a.at === 'string', at: a.at, exposed: a.exposed, because: a.because,
     title: a.label + ' —',
     label: raise ? 'Importe a pagar (se descuenta de tu saldo)' : a.op === 'pay_clause'
       ? 'Importe de la clausula (se descuenta de tu saldo)' : a.op === 'sell_to_market' ? 'Precio de venta' : 'Importe de la puja',
@@ -79,12 +84,23 @@ function ClauseSums({p, amount}) {
   </dl>`;
 }
 
+// Why the raise dialog suggests the hour it does: just before he can be paid for, or now.
+function raiseHelp(p) {
+  const when = stampText(p.exposed);
+  const held = {lock: 'Su cláusula se libera el ' + when, shield: 'Su blindaje acaba el ' + when,
+    window: 'Las cláusulas se reabren el ' + when}[p.because];
+  if (!held) return 'Su cláusula ya se puede pagar: súbela ahora.';
+  return held + (p.at ? ': te propongo 2 minutos antes.' : ': queda muy poco, mejor ahora.');
+}
+
 // The amount dialog: typed with thousands separators, checked against the minimum, the
-// profitable ceiling and the balance while it is typed, then confirmed twice.
+// profitable ceiling and the balance while it is typed, then confirmed twice. A clause raise
+// that can be booked asks when in between.
 function AmountDialog({p}) {
   const cash = useCash();
   const [text, setText] = useState(p.suggested === '' ? '' : group(p.suggested));
   const [step, setStep] = useState({n: 1, summary: null, token: null, error: '', sending: false, done: '', drop: false, checking: ''});
+  const [moment, setMoment] = useState(() => localInput(p.at ? new Date(p.at) : new Date()));
   const input = useRef(null);
   useEffect(() => { if (p.focus && input.current) input.current.focus(); }, []);
   const [room, setRoom] = useState(null);
@@ -128,6 +144,23 @@ function AmountDialog({p}) {
         player_team_id: p.player_team_id, offer_id: p.offer_id, bid_id: p.bid_id});
       setStep({...step, n: 2, summary: data, token: data.token, error: '', checking: ''});
     } catch (e) { setStep({...step, error: e.message, checking: ''}); }
+  };
+  const ask = () => {
+    if (!amount) { setStep({...step, error: 'Escribe lo que quieres pagar.'}); return; }
+    setStep({...step, n: 'when', error: ''});
+  };
+  const book = async () => {
+    const when = new Date(moment);
+    if (!moment || isNaN(when.getTime())) { setStep({...step, error: 'Elige dia y hora.'}); return; }
+    if (when <= new Date()) { setStep({...step, error: 'Esa hora ya ha pasado: usa "Ahora".'}); return; }
+    setStep({...step, error: '', checking: 'book'});
+    try { await postJSON('/api/raise/schedule', {id: p.player_id, name: p.name, amount, at: when.toISOString()}); }
+    catch (e) { setStep({...step, error: e.message || 'No he podido programarla.', checking: ''}); return; }
+    usage().op('programar raise_clause');
+    traced();
+    closeDialog();
+    changed();
+    panel().openDetail(p.player_id);
   };
   // The bid or the offer being changed can be taken back from here instead.
   const dropOp = op === 'change_offer' ? 'cancel_offer' : 'cancel_bid';
@@ -177,6 +210,12 @@ function AmountDialog({p}) {
       ${limit != null && (room.committed || room.debt_room) ? html`<p class="bid-balance muted">Puedes llegar a <b>${exact(limit)}</b>${
         room.committed ? ` · ${exact(room.committed)} en otras pujas` : ''}${room.debt_room ? ` · ${exact(room.debt_room)} de margen de deuda` : ''}</p>` : null}
       ${warn ? html`<p class="bid-warn">${warn}</p>` : null}
+    </div>` : step.n === 'when' ? html`<div id="raise-when-step">
+      <p class="shield-help">Pagas <b>${exact(amount)}</b> y su cláusula pasa a <b>${exact((p.clause || 0) + amount * CLAUSE_FACTOR)}</b>.</p>
+      <p class="shield-help">${raiseHelp(p)}</p>
+      <div class="bid-field shield-when"><label for="raise-at">Cuándo</label>
+        <input id="raise-at" type="datetime-local" step="60" min=${localInput(new Date())} value=${moment}
+          onInput=${(e) => setMoment(e.currentTarget.value)}/></div>
     </div>` : html`<div id="bid-summary-step"><div class="bid-summary">
       ${step.done ? html`<p class="bid-ok">${step.done}.</p>`
         : step.drop ? html`<p>Vas a <strong>retirar tu ${dropOp === 'cancel_offer' ? 'oferta' : 'puja'}</strong> por ${p.name}.</p>`
@@ -192,10 +231,13 @@ function AmountDialog({p}) {
     <div class="modal-actions">
       ${step.n === 1 && (p.bid_id || op === 'change_offer') ? html`<button class="bid-drop" type="button" disabled=${!!step.checking} onClick=${drop}>${step.checking === 'drop' ? 'Comprobando…' : dropOp === 'cancel_offer' ? 'Retirar mi oferta' : 'Retirar mi puja'}</button>` : null}
       <button class="bid-cancel" type="button" onClick=${closeDialog}>${step.done ? 'Cerrar' : 'Cancelar'}</button>
-      ${step.n === 1 ? html`<button class="bid-next primary" type="button" disabled=${!!step.checking} onClick=${next}>${step.checking === 'next' ? 'Comprobando…' : 'Continuar'}</button>` : null}
+      ${step.n === 1 ? html`<button class="bid-next primary" type="button" disabled=${!!step.checking} onClick=${p.schedulable ? ask : next}>${step.checking === 'next' ? 'Comprobando…' : 'Continuar'}</button>` : null}
+      ${step.n === 'when' ? html`<button class="raise-now" type="button" disabled=${!!step.checking} onClick=${next}>${step.checking === 'next' ? 'Comprobando…' : 'Ahora'}</button>
+        <button class="raise-save bid-next" type="button" disabled=${!!step.checking} onClick=${book}>${step.checking === 'book' ? 'Guardando…' : 'Programar'}</button>` : null}
       ${step.n === 2 && !step.done ? html`<button class="bid-confirm" type="button" disabled=${step.sending} onClick=${send}>${step.sending ? 'Enviando…' : 'Aceptar'}</button>` : null}
     </div>
-    <p class="modal-note">Se comprueba contra tu saldo antes de ejecutar.</p>
+    <p class="modal-note">${step.n === 'when' ? 'Programada, se paga sola a esa hora si sigue siendo tuyo y te llega el saldo. Si coinciden varias, va antes quien más pierde tu once.'
+      : 'Se comprueba contra tu saldo antes de ejecutar.'}</p>
   <//>`;
 }
 
@@ -204,9 +246,7 @@ function AmountDialog({p}) {
 export function shieldDialog(a, player) { show('shield', {a, player}); }
 
 function ShieldDialog({a, player}) {
-  const pad = (n) => String(n).padStart(2, '0');
-  const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const [moment, setMoment] = useState(() => local(a.suggested ? new Date(a.suggested) : new Date()));
+  const [moment, setMoment] = useState(() => localInput(a.suggested ? new Date(a.suggested) : new Date()));
   const [error, setError] = useState('');
   const help = a.because === 'round' ? 'Los dos blindajes de esta jornada ya están usados: te propongo ' + stampText(a.suggested) + ', cuando empieza la siguiente.'
     : a.because === 'shield' ? 'Su blindaje acaba el ' + stampText(a.suggested) + ': te propongo esa hora para encadenar el siguiente.'
@@ -239,7 +279,7 @@ function ShieldDialog({a, player}) {
     <h3>Blindar a <span class="shield-who">${player.name}</span></h3>
     <p class="shield-help">${help}</p>${quota || html`<p class="shield-quota"></p>`}
     <div class="bid-field shield-when"><label for="shield-at">Cuándo</label>
-      <input id="shield-at" type="datetime-local" step="60" min=${local(new Date())} value=${moment}
+      <input id="shield-at" type="datetime-local" step="60" min=${localInput(new Date())} value=${moment}
         onInput=${(e) => setMoment(e.currentTarget.value)}/></div>
     <p class="bid-error shield-error">${error}</p>
     <div class="modal-actions">

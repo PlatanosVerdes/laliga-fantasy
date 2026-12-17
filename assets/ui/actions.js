@@ -23,6 +23,10 @@ export async function runAction(a, player, {fromCard = false, reopen} = {}) {
     if (reopen) reopen();
     return;
   }
+  if (a.op === 'cancel_raise') {
+    if (await cancelRaise(player.id, player.name) && reopen) reopen();
+    return;
+  }
   if (fromCard) page.closeDrawer();
   if (a.kind === 'amount') {
     openAmount(a, player);
@@ -30,6 +34,13 @@ export async function runAction(a, player, {fromCard = false, reopen} = {}) {
     confirmOp({op: a.op, name: player.name, player_id: a.player_id || player.id,
       market_id: a.market_id, offer_id: a.offer_id, bid_id: a.bid_id, amount: a.amount || null});
   }
+}
+
+// A booked raise is an instruction of ours, not an operation against LaLiga: no two-step confirmation.
+async function cancelRaise(id, name) {
+  if (!confirm('Cancelar la subida programada de ' + name + '?')) return false;
+  try { await postJSON('/api/raise/cancel', {id}); changed(); return true; }
+  catch (e) { alert('No he podido cancelarla: ' + e.message); return false; }
 }
 
 // A row's button for one of his card's actions: the card's own list says whether it can be done
@@ -71,11 +82,16 @@ export async function runAct(a, origin = null) {
     case 'raid':
       raidDialog({id: x.id, name: x.name, suggested: x.max, clause: x.clause, armed: !!x.armed});
       return;
-    case 'raise':
-      openAmount({op: 'raise_clause', kind: 'amount', label: 'Subir cláusula', player_id: x.id,
+    case 'raise': {
+      // His card knows when to suggest booking it; without a server it is a raise for now.
+      const card = await getJSON('/api/player/' + x.id).catch(() => null);
+      const booking = ((card && card.actions) || []).find((one) => one.op === 'raise_clause') || {};
+      openAmount({...booking, op: 'raise_clause', kind: 'amount', label: 'Subir cláusula', player_id: x.id,
         player_team_id: x.slot, suggested: x.pay || 0},
       {id: x.id, name: x.name, clause: x.clause || 0, value: x.clause || 0, ideal_bid: 0});
       return;
+    }
+    case 'cancel_raise': await cancelRaise(x.player_id, x.name); return;
     case 'cancel_raid':
       // An instruction of ours, not an operation against LaLiga: no two-step confirmation.
       if (!confirm('Cancelar el clausulazo programado de ' + x.name + '?')) return;

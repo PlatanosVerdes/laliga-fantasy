@@ -372,3 +372,27 @@ func TestMySquadRowsCarryTheStartingOdds(t *testing.T) {
 		}
 	}
 }
+
+func TestBookedRaisesListInPriorityOrder(t *testing.T) {
+	t.Parallel()
+	document := decidingDocument()
+	document.Raises = []map[string]any{
+		{"player_id": "9", "name": "Suplente", "amount": 1e6, "raise_at": "2026-12-18T18:58:00+01:00",
+			"xi_drop": 0.5, "xpts": 6.0, "action": "sin_saldo", "why": "cuesta 1.000.000 y te quedan 0"},
+		{"player_id": "8", "name": "Rodri", "amount": 3e6, "raise_at": "2026-12-18T18:58:00+01:00",
+			"xi_drop": 4.0, "xpts": 9.0, "action": "esperando", "why": "la subo el vie 18/12 a las 18:58"},
+	}
+	blob := asJSON(document.raisesBlock())
+	rodri, suplente := strings.Index(blob, "Rodri"), strings.Index(blob, "Suplente")
+	if rodri < 0 || suplente < 0 || rodri > suplente {
+		t.Errorf("not in priority order: %.600s", blob)
+	}
+	for _, want := range []string{"Subidas programadas", `"do":"cancel_raise"`, "3.0M", "te quedan 0"} {
+		if !strings.Contains(blob, want) {
+			t.Errorf("missing %q in %.600s", want, blob)
+		}
+	}
+	if strings.Contains(blob, "·") {
+		t.Errorf("a middle dot in the list: %.600s", blob)
+	}
+}
