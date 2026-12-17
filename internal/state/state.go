@@ -285,7 +285,7 @@ func (s *State) SchedulePayload() schedule.Payload {
 
 	for _, player := range universe.Players {
 		row := schedule.Player{ID: player.ID, Name: player.Name, TeamID: player.TeamID,
-			IsMine: player.IsMine, ClauseUntil: player.ClauseUntil}
+			IsMine: player.IsMine, ClauseUntil: player.ClauseUntil, ShieldUntil: player.ShieldUntil}
 		for _, offer := range player.Offers {
 			expires, _ := offer["expirationDate"].(string)
 			if expires != "" {

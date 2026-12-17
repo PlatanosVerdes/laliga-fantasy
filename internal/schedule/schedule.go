@@ -80,6 +80,7 @@ type Player struct {
 	TeamID      string  `json:"team_id"`
 	IsMine      bool    `json:"is_mine"`
 	ClauseUntil *string `json:"clause_locked_until"`
+	ShieldUntil *string `json:"shielded_until"`
 	Offers      []Offer `json:"offers"`
 }
 
@@ -178,6 +179,9 @@ func Deadlines(payload Payload, now time.Time, after time.Time) []Deadline {
 		if policy, ok := payload.Policies[player.ID]; ok {
 			if when, ok := parse(player.ClauseUntil); ok && policy.Raid {
 				add(when, "se libera la clausula de "+player.Name)
+			}
+			if when, ok := parse(player.ShieldUntil); ok && policy.Raid {
+				add(when, "acaba el blindaje de "+player.Name)
 			}
 			if when, ok := parse(policy.ShieldAt); ok {
 				add(when, "toca blindar a "+player.Name)
