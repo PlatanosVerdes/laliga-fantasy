@@ -1414,6 +1414,7 @@ func untilNextInstant(rows []map[string]any,
 		if policy.Raid {
 			consider(text(row["clause_locked_until"]),
 				"se abre la clausula de "+text(row["name"]))
+			consider(text(row["shielded_until"]), "acaba el blindaje de "+text(row["name"]))
 		}
 		if policy.AlwaysList {
 			consider(text(mapFrom(row["market"])["expires"]),

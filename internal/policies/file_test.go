@@ -102,3 +102,32 @@ func TestEditsOnTwoProfilesSideBySide(t *testing.T) {
 		}
 	}
 }
+
+// Cancelling a raid drops the raid only: a shield booked on the same entry stays.
+func TestClearingARaidKeepsTheRestOfTheEntry(t *testing.T) {
+	store := Open(config.ProfileIn(t.TempDir(), "cuenta", "L"))
+	at := "2026-12-17T19:00:30+01:00"
+	maxPay := 7e6
+	if _, err := store.Set("7", func(policy *Policy) {
+		policy.Raid, policy.MaxPay, policy.Shield, policy.ShieldAt = true, &maxPay, true, &at
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Clear("7", "raid"); err != nil {
+		t.Fatal(err)
+	}
+	armed, err := store.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, ok := armed["7"]
+	if !ok || entry.Raid || entry.MaxPay != nil || !entry.Shield || entry.ShieldAt == nil {
+		t.Fatalf("entry after clearing the raid: %+v (kept %v)", entry, ok)
+	}
+	if err := store.Clear("7", "shield"); err != nil {
+		t.Fatal(err)
+	}
+	if armed, _ := store.Load(); len(armed) != 0 {
+		t.Errorf("an entry with nothing left should go: %+v", armed)
+	}
+}

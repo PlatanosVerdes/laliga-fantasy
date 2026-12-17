@@ -209,9 +209,15 @@ func cmdAdvise(args []string) error {
 		rows := bucket(state.Advice, block.Name)
 		cli.Heading(block.Title)
 		if block.Name == "sells" {
+			sort.SliceStable(rows, func(i, j int) bool {
+				return !truthyValue(rows[i]["sale_locked"]) && truthyValue(rows[j]["sale_locked"])
+			})
 			reasons := &cli.Column{Header: "Motivos", Read: func(row map[string]any) string {
 				items, _ := row["reasons"].([]any)
-				out := make([]string, 0, len(items))
+				out := make([]string, 0, len(items)+1)
+				if lock := holdNote(row); lock != "" {
+					out = append(out, lock)
+				}
 				for _, item := range items {
 					out = append(out, fmt.Sprint(item))
 				}
@@ -234,7 +240,9 @@ func cmdAdvise(args []string) error {
 		rows := make([][]string, 0, len(offers))
 		for _, offer := range offers {
 			verdict := "-"
-			if truthyValue(offer["worth_taking"]) {
+			if lock := holdNote(offer); lock != "" {
+				verdict = lock
+			} else if truthyValue(offer["worth_taking"]) {
 				verdict = cli.Green("merece la pena")
 			}
 			rows = append(rows, []string{
@@ -247,6 +255,25 @@ func cmdAdvise(args []string) error {
 			""}, rows, map[int]bool{1: true, 2: true, 3: true, 4: true}))
 	}
 	return nil
+}
+
+// holdNote says when the league's hold rule lets him be sold, empty when it already does.
+func holdNote(row map[string]any) string {
+	if !truthyValue(row["sale_locked"]) {
+		return ""
+	}
+	if until := shortStamp(text(row["hold_until"])); until != "" {
+		return "no se puede vender hasta " + until
+	}
+	return "no se puede vender todavia"
+}
+
+func shortStamp(stamp string) string {
+	when, err := time.Parse(time.RFC3339, stamp)
+	if err != nil {
+		return ""
+	}
+	return when.Local().Format("02/01 15:04")
 }
 
 // --- standings and rivals ---------------------------------------------------------------
@@ -409,6 +436,12 @@ func cmdPlayer(args []string) error {
 		state := "abierta"
 		if truthyValue(found["clause_locked"]) {
 			state = "bloqueada"
+		}
+		if truthyValue(found["shielded"]) {
+			state = "blindada"
+			if until := shortStamp(text(found["shielded_until"])); until != "" {
+				state += " hasta " + until
+			}
 		}
 		lines = append(lines, [2]string{"Clausula",
 			fmt.Sprintf("%s (%s)", cli.Money(clause), state)})

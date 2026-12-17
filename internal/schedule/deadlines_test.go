@@ -26,6 +26,25 @@ func TestDeadlinesWakeForScheduledShield(t *testing.T) {
 	}
 }
 
+// A raid on a shielded player has to wake the engine when the shield ends, not a cycle later.
+func TestDeadlinesWakeWhenARaidedShieldEnds(t *testing.T) {
+	now := at(t, "2026-12-17T16:00:00+01:00")
+	end := "2026-12-17T22:41:49+01:00"
+	payload := Payload{
+		Players:  []Player{{ID: "2965", Name: "M. Loureiro", ShieldUntil: &end}},
+		Policies: map[string]Policy{"2965": {Raid: true}},
+	}
+	found := Deadlines(payload, now, now)
+	if len(found) != 1 || !found[0].At.Equal(at(t, end)) ||
+		!strings.Contains(found[0].Why, "blindaje") {
+		t.Fatalf("deadlines %+v, esperaba el fin del blindaje", found)
+	}
+	delete(payload.Policies, "2965")
+	if none := Deadlines(payload, now, now); len(none) != 0 {
+		t.Errorf("sin clausulazo un blindaje ajeno no despierta a nadie: %+v", none)
+	}
+}
+
 // Matchday 8's shields run from the end of matchday 7 to the end of matchday 8, last kick-off
 // plus the tail: the two bought on Tuesday 06/10 are matchday 8's, and so is Friday's. Matchday
 // 6's postponed match on 21/10 and matchday 7's brought forward to September must not move the
