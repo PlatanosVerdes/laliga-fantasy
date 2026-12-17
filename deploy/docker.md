@@ -121,6 +121,7 @@ does. `/healthz` reports how much life it has left, so a blackbox probe against 
 | `/api/session` | POST the pasted redirect (or a `tokens.json`) when there is no session |
 | `/api/bid/prepare` · `/api/bid/confirm` | the two steps of every operation that moves money |
 | `/api/always` · `/api/raid` · `/api/autoshield` · `/api/favourite` | standing instructions and stars |
+| `/api/raise/schedule` · `/api/raise/cancel` | book a clause raise for an hour, or call it off |
 
 ## What it is allowed to do
 

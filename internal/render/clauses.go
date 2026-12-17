@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/PlatanosVerdes/laliga-fantasy/internal/policies"
 )
 
 // --- Cláusulas -------------------------------------------------------------------------
@@ -35,7 +37,7 @@ func (d Document) ClauseData() View {
 	if cheap := d.cheapBlock(listed); cheap != nil {
 		main = append(main, *cheap)
 	}
-	return View{Main: main, Aside: []Block{d.plannedBlock(), d.calendarBlock()}}
+	return View{Main: main, Aside: []Block{d.raisesBlock(), d.plannedBlock(), d.calendarBlock()}}
 }
 
 // raiseBlock is the clauses worth raising, the ones about to open first, and folded under them
@@ -132,6 +134,40 @@ func (d Document) raiseBlock() Block {
 			Summary: fmt.Sprintf("%d que no merece la pena subir", len(rest)), Rows: others})
 	}
 	return block
+}
+
+// raisesBlock is the booked clause raises in the order the balance would pay them.
+func (d Document) raisesBlock() Block {
+	booked := append([]map[string]any{}, d.Raises...)
+	policies.ByImportance(booked)
+	byID := d.playersByID()
+	lines := []Row{}
+	for _, raise := range booked {
+		player := byID[text(raise["player_id"])]
+		if player == nil {
+			player = map[string]any{"id": raise["player_id"], "name": raise["name"]}
+		}
+		action := text(raise["action"])
+		line := playerLine(player)
+		line.Value, line.Why = esMoney(number(raise["amount"])), text(raise["why"])
+		line.Sub = []Seg{{T: esWhen(text(raise["raise_at"]))}}
+		switch action {
+		case "esperando":
+			line.Chips = clockChip(text(raise["raise_at"]), "se sube")
+		default:
+			mark := outcomeSeg(action, line.Why)
+			line.Chips = []Chip{{Icon: mark.Icon, C: mark.C, Tip: mark.Tip}}
+			if raidsStandingDown[action] {
+				line.Tone = "warn"
+			}
+		}
+		line.Acts = []Act{act("Cancelar", "ghost", "op", "cancel_raise",
+			map[string]any{"player_id": text(raise["player_id"]), "name": text(raise["name"])})}
+		lines = append(lines, line)
+	}
+	return Block{Title: "Subidas programadas", Count: count(len(lines)),
+		Sub:  "por orden de prioridad: primero quien más pierde tu once",
+		Rows: lines, Empty: "Ninguna programada: se programan al subir la cláusula de uno tuyo."}
 }
 
 // plannedBlock is every clausulazo I have scheduled, standing or not, and folded under them what

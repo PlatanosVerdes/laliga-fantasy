@@ -112,6 +112,7 @@ type Policy struct {
 	Raid       bool    `json:"raid"`
 	ShieldAt   *string `json:"shield_at,omitempty"`
 	AutoShield bool    `json:"auto_shield,omitempty"`
+	RaiseAt    *string `json:"raise_at,omitempty"`
 }
 
 // parse is epoch from whatever shape the API used for this particular date.
@@ -188,6 +189,9 @@ func Deadlines(payload Payload, now time.Time, after time.Time) []Deadline {
 			}
 			if when, ok := parse(policy.ShieldAt); ok {
 				add(when, "toca blindar a "+player.Name)
+			}
+			if when, ok := parse(policy.RaiseAt); ok {
+				add(when, "toca subir la clausula de "+player.Name)
 			}
 			if when, ok := parse(player.ShieldUntil); ok && (policy.Raid || guarded) {
 				add(when, "acaba el blindaje de "+player.Name)

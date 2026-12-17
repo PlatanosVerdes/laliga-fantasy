@@ -19,6 +19,7 @@ func TestUntilNextInstant(t *testing.T) {
 		"e": {AlwaysList: true}, "f": {},
 		"g": {Shield: true, ShieldAt: &soon}, "h": {Shield: true, ShieldAt: &later},
 		"i": {AutoShield: true},
+		"j": {RaiseAt: &soon}, "k": {RaiseAt: &later},
 	}
 
 	cases := []struct {
@@ -44,6 +45,10 @@ func TestUntilNextInstant(t *testing.T) {
 			[]map[string]any{{"id": "g"}}, true},
 		{"one due in a minute and a half is not",
 			[]map[string]any{{"id": "h"}}, false},
+		{"a raise booked seconds away is waited for",
+			[]map[string]any{{"id": "j"}}, true},
+		{"one booked in a minute and a half is not",
+			[]map[string]any{{"id": "k"}}, false},
 		{"an auto-shielded player whose shield ends in seconds is waited for",
 			[]map[string]any{{"id": "i", "is_mine": true, "shielded_until": soon}}, true},
 		{"so is one whose clause unlocks in seconds",

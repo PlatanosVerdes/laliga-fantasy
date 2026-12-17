@@ -66,6 +66,34 @@ question that decides it: **what would losing him actually cost the pitch** — 
 best legal eleven, not the player's own points. Under one expected point, defending him is worse
 than banking the clause.
 
+## Scheduled raises
+
+A raise is worth most just before a rival could pay the clause, and that moment is often 03:00 or
+the first kick-off. So the "Subir cláusula" dialog asks one more thing after the amount: when.
+"Ahora" is the usual two-step confirmation; "Programar" books it (`policies.Policy.raise_at` and
+`raise_amount`, `POST /api/raise/schedule {id, name, amount, at}`, `/api/raise/cancel {id}`). The
+amount typed is exactly what will be paid, so it is also the cap.
+
+The hour offered is two minutes (`policies.RaiseLead`) before he becomes payable: the first instant
+at which his clause is unlocked, he is not shielded and the window is open
+(`schedule.FirstPayable`). If he already is, the dialog offers now.
+
+`policies.RaisePlan` runs in the enforce cycle beside the raids and shields, and its hour is an
+engine deadline:
+
+- before the hour it waits; more than `RaiseGrace` (2 h) after it, the booking is cancelled and
+  written to the order log, since a raise days late defends another day;
+- bookings due together form a queue, most important first: what losing him costs the best legal
+  eleven (`advice.ElevenDrops`, the same measure `ClausePlan` uses), then xPts. The balance is
+  spent down along it and whoever no longer fits stands down with the reason and tries again next
+  cycle while within grace. The balance never goes below zero, and due raises are paid before due
+  raids, which get what is left;
+- before paying, the squad is read again past the cache, and a player no longer yours is skipped;
+  a sold player's booking is dropped with the rest of his own-player instructions;
+- once paid, the booking is cleared and the order log says so.
+
+The Cláusulas view lists the bookings under "Subidas programadas" in that same priority order.
+
 ## The risk column
 
 `advice.RaidRisk` is an estimate and says so on the page: it combines who can pay the clause at

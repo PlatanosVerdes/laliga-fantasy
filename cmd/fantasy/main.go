@@ -492,6 +492,11 @@ func cmdServe(args []string) error {
 					slog.Warn("stale shield not dropped", "reason", err.Error())
 				}
 			}
+			if when, err := time.Parse(time.RFC3339, text(policy.RaiseAt)); err == nil &&
+				time.Since(when) > policies.RaiseGrace {
+				endRaise(id, policy.Name, number(policy.RaiseAmount), "cancelada",
+					"su hora paso sin poder subirla")
+			}
 		}
 		if armed, err = policies.Open(config.Default()).Load(); err != nil || len(armed) == 0 {
 			return
@@ -553,16 +558,45 @@ func cmdServe(args []string) error {
 			return round.Week, ok && len(used) >= schedule.ShieldsPerRound
 		})
 		shields = append(shields, policies.AutoShieldPlan(rows, armed, world.ShieldRoom(now))...)
-		done := policies.Enforce(policies.Plan(rows, armed, now),
-			policies.RaidPlan(rows, armed, cash, clauseWindow(universe.Schedule)), shields,
+		// A booked raise defends what is already mine at an hour picked for it, so it is paid first.
+		spending := policies.RaisePlan(rows, armed, cash, now)
+		spending = append(spending, policies.RaidPlan(rows, armed, cash-policies.Spent(spending),
+			clauseWindow(universe.Schedule))...)
+		done := policies.Enforce(policies.Plan(rows, armed, now), spending, shields,
 			func(operation string, action policies.Row) error {
 				args := automaticArgs(action)
+				if operation == "raise_clause" {
+					held, err := member.At(httpx.Write).HoldsSlot(args.PlayerTeamID)
+					if err != nil {
+						return fmt.Errorf("no he podido releer tu plantilla: %w", err)
+					}
+					if !held {
+						return fmt.Errorf("%s ya no es tuyo", text(action["name"]))
+					}
+				}
 				who := automaticPlayer(byID[text(action["player_id"])], house.HoldExceptions)
 				if who.Name == "" {
 					who.Name = text(action["name"])
 				}
-				_, err := guard.Automatic(operation, args, who, allowWrites)
-				return err
+				if operation != "raise_clause" {
+					_, err := guard.Automatic(operation, args, who, allowWrites)
+					return err
+				}
+				// Taken down before paying, so a booking that fails to clear afterwards cannot pay twice.
+				id, store := text(action["player_id"]), policies.Open(config.Default())
+				booking := armed[id]
+				if err := store.Clear(id, "raise"); err != nil {
+					return fmt.Errorf("no he podido retirar la subida programada: %w", err)
+				}
+				if _, err := guard.Automatic(operation, args, who, allowWrites); err != nil {
+					if _, restore := store.Set(id, func(policy *policies.Policy) {
+						policy.RaiseAt, policy.RaiseAmount = booking.RaiseAt, booking.RaiseAmount
+					}); restore != nil {
+						slog.Warn("raise booking not restored", "reason", restore.Error())
+					}
+					return err
+				}
+				return nil
 			})
 		if len(done) == 0 {
 			return
@@ -577,6 +611,10 @@ func cmdServe(args []string) error {
 				if err := store.AdvanceShield(text(action["player_id"])); err != nil {
 					slog.Warn("shield instruction not cleared", "reason", err.Error())
 				}
+			}
+			if text(action["operation"]) == "raise_clause" && truthyValue(action["ok"]) {
+				recordRaise(text(action["player_id"]), text(action["name"]),
+					number(action["amount"]), "subida", "llego su hora")
 			}
 			// A clausulazo that went through is the one ending worth keeping: the instruction
 			// disappears on the next sweep, and with nothing written the section would show
@@ -1385,8 +1423,9 @@ const (
 
 // untilNextInstant is how long to wait for the next instant an instruction is waiting on, and
 // what it is: a clause opening, which is a race; one of my own listings expiring, which is when a
-// "siempre en mercado" player has to be listed again; the hour a shield was scheduled for; and,
-// for a player on autoblindaje, his clause unlocking, his shield ending and the window reopening.
+// "siempre en mercado" player has to be listed again; the hour a shield or a raise was booked
+// for; and, for a player on autoblindaje, his clause unlocking, his shield ending and the window
+// reopening.
 //
 // Only instants about to happen count. Waiting for one that opens tomorrow would stop the loop.
 func untilNextInstant(rows []map[string]any, armed map[string]policies.Policy,
@@ -1427,6 +1466,7 @@ func untilNextInstant(rows []map[string]any, armed map[string]policies.Policy,
 		if policy.Shield && policy.ShieldAt != nil {
 			consider(*policy.ShieldAt, "toca blindar a "+text(row["name"]))
 		}
+		consider(text(policy.RaiseAt), "toca subir la clausula de "+text(row["name"]))
 		if policy.AutoShield && truthyValue(row["is_mine"]) {
 			consider(text(row["clause_locked_until"]), "se abre la clausula de "+text(row["name"]))
 			consider(text(row["shielded_until"]), "acaba el blindaje de "+text(row["name"]))
@@ -1500,6 +1540,22 @@ func clauseWindow(fixtures []model.Fixture) *schedule.Window {
 	}
 	window := schedule.Clauses(narrow, time.Now())
 	return &window
+}
+
+// endRaise takes a booked raise down and writes how it ended: the game never knew it existed.
+func endRaise(id, name string, amount float64, outcome, why string) {
+	if err := policies.Open(config.Default()).Clear(id, "raise"); err != nil {
+		slog.Warn("raise booking not cleared", "reason", err.Error())
+	}
+	recordRaise(id, name, amount, outcome, why)
+}
+
+func recordRaise(id, name string, amount float64, outcome, why string) {
+	if err := outcomes.Open(config.Default()).AppendOrders(outcomes.Order{PlayerID: id,
+		Player: name, Kind: "subida de clausula", Outcome: outcome, Amount: amount,
+		Why: why}); err != nil {
+		slog.Warn("instruction ending not saved", "reason", err.Error())
+	}
 }
 
 func automaticArgs(action policies.Row) writes.Args {
@@ -1732,6 +1788,7 @@ func buildDocument(universe *model.Universe, member *api.Member, generated,
 	}
 	prepareRender()
 
+	raises := policies.RaisePlan(players, armed, cash, time.Now())
 	document := render.Document{
 		Universe: generic, Advice: buckets, Generated: stamp, LeagueName: league,
 		MineByWeek: mineByWeek(universe), Mode: mode, Endings: endingRows(),
@@ -1745,8 +1802,10 @@ func buildDocument(universe *model.Universe, member *api.Member, generated,
 		RuleNotes:      house.Notes,
 		CSS:            read("report.css"),
 		Plan:           policies.Plan(players, armed, time.Now()),
-		Raids:          policies.RaidPlan(players, armed, cash, clauseWindow(universe.Schedule)),
-		Window:         clauseWindow(universe.Schedule),
+		Raids: policies.RaidPlan(players, armed, cash-policies.Spent(raises),
+			clauseWindow(universe.Schedule)),
+		Raises: raises,
+		Window: clauseWindow(universe.Schedule),
 		// Spendable now: what my live bids hold is not there to spend twice.
 		Money:    advice.Money(generic, cash-number(buckets["committed"]), time.Now()),
 		Raise:    advice.ClausePlan(generic, cash-number(buckets["committed"])),

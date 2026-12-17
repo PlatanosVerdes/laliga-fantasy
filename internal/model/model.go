@@ -406,7 +406,7 @@ func loadOwnership(league *api.League) (map[string]slot, map[string]*LeagueTeam,
 			continue
 		}
 		squadValue, clauseTotal, count := 0.0, 0.0, 0
-		for _, raw := range squadPlayers(squad) {
+		for _, raw := range api.SquadPlayers(squad) {
 			id := text(nested(raw, "playerMaster", "id"))
 			if id == "" {
 				continue
@@ -635,21 +635,6 @@ func loadActivity(league *api.League, managers, names map[string]string) []Event
 		raw = append(raw, page...)
 	}
 	return NormalizeActivity(raw, managers, names)
-}
-
-func squadPlayers(squad map[string]any) []map[string]any {
-	for _, key := range []string{"players", "playersTeams", "teamPlayers"} {
-		if list, ok := squad[key].([]any); ok {
-			out := make([]map[string]any, 0, len(list))
-			for _, item := range list {
-				if row, ok := item.(map[string]any); ok {
-					out = append(out, row)
-				}
-			}
-			return out
-		}
-	}
-	return nil
 }
 
 func loadMarket(member *api.Member, faces map[string]string) ([]Listing, error) {

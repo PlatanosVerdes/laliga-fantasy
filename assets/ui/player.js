@@ -143,7 +143,7 @@ function Tiles({data}) {
 const isDanger = (a) => !!a.danger || a.op === 'decline_offer' || a.op === 'withdraw';
 
 function Note({a, extra}) {
-  return html`<p class="pc-info">${a.label}${a.deadline ? html` · quedan <${Countdown} until=${a.deadline}/>` : null}${extra}</p>`;
+  return html`<p class="pc-info">${a.label}${a.deadline ? html`, quedan <${Countdown} until=${a.deadline}/>` : null}${extra}</p>`;
 }
 
 // The standing listing: one switch arms or drops the rule; while it is on, the price beside it
@@ -292,11 +292,11 @@ function Actions({data, reopen}) {
       continue;
     }
     const order = (a) => FICHAR_ORDER.indexOf(a.op);
-    const rest = mine.filter((a) => a.kind !== 'note' && !['always', 'cancel_shield', 'auto_shield'].includes(a.op))
+    const rest = mine.filter((a) => a.kind !== 'note' && !['always', 'cancel_shield', 'cancel_raise', 'auto_shield'].includes(a.op))
       .sort((one, two) => key === 'fichar' ? order(one) - order(two) : 0);
     const always = mine.find((a) => a.op === 'always');
     const autoShield = mine.find((a) => a.op === 'auto_shield');
-    const cancels = mine.filter((a) => a.op === 'cancel_shield');
+    const cancels = mine.filter((a) => a.op === 'cancel_shield' || a.op === 'cancel_raise');
     const cancelFor = (note) => cancels.find((c) => note.deadline && c.at === note.deadline);
     const cancelLink = (c) => html` <button type="button" class="pc-link" onClick=${() => run(c)}>cancelar</button>`;
     sections.push(html`<div class="pc-group">
@@ -305,7 +305,7 @@ function Actions({data, reopen}) {
       ${always ? html`<${AlwaysBlock} a=${always} player=${p} lead=${rest.map((a) => button(a))}/>` : null}
       ${autoShield ? html`<${AutoShieldBlock} a=${autoShield} player=${p}/>` : null}
       ${mine.filter((a) => a.kind === 'note').map((a) => html`<${Note} a=${a} extra=${cancelFor(a) ? cancelLink(cancelFor(a)) : null}/>`)}
-      ${cancels.filter((c) => !mine.some((a) => a.kind === 'note' && a.deadline === c.at))
+      ${cancels.filter((c) => c.op === 'cancel_shield' && !mine.some((a) => a.kind === 'note' && a.deadline === c.at))
         .map((c) => html`<p class="pc-info">Blindaje programado ${whenShort(c.at)}${cancelLink(c)}</p>`)}
     </div>`);
   }
