@@ -46,6 +46,8 @@ type Policy struct {
 	// ShieldQueue is the shields booked after ShieldAt, soonest first. Each one moves up into
 	// ShieldAt when the one before it is bought or goes stale.
 	ShieldQueue []string `json:"shield_queue,omitempty"`
+	// AutoShield is a standing switch, unlike Shield: see AutoShieldPlan.
+	AutoShield bool `json:"auto_shield,omitempty"`
 }
 
 // What counts as a good offer, when you would rather not pick a number: the highest of three
@@ -779,6 +781,8 @@ func clearOne(armed map[string]Policy, id, what string) (bool, error) {
 		entry.Raid, entry.MaxPay = false, nil
 	case "shield":
 		entry.Shield, entry.ShieldAt, entry.ShieldQueue = false, nil, nil
+	case "auto_shield":
+		entry.AutoShield = false
 	case "listing":
 		entry.AlwaysList, entry.AutoSell = false, false
 		entry.MinPrice, entry.AcceptAbove = nil, nil
@@ -796,7 +800,8 @@ func clearOne(armed map[string]Policy, id, what string) (bool, error) {
 // silent is an entry that no longer asks for anything.
 func (p Policy) silent() bool {
 	return !p.AlwaysList && p.MinPrice == nil && p.AcceptAbove == nil && !p.AutoSell &&
-		!p.Raid && p.MaxPay == nil && !p.Shield && p.ShieldAt == nil && len(p.ShieldQueue) == 0
+		!p.Raid && p.MaxPay == nil && !p.Shield && p.ShieldAt == nil && len(p.ShieldQueue) == 0 &&
+		!p.AutoShield
 }
 
 // ShieldTimes is every shield booked on the player, soonest first.

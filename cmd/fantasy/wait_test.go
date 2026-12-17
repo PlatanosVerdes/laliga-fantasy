@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/PlatanosVerdes/laliga-fantasy/internal/policies"
+	"github.com/PlatanosVerdes/laliga-fantasy/internal/schedule"
 )
 
 // The whole point of waking early is firing on the other side of the instant, so the wait has to
@@ -17,6 +18,7 @@ func TestUntilNextInstant(t *testing.T) {
 		"a": {Raid: true}, "b": {Raid: true}, "c": {Raid: true}, "d": {},
 		"e": {AlwaysList: true}, "f": {},
 		"g": {Shield: true, ShieldAt: &soon}, "h": {Shield: true, ShieldAt: &later},
+		"i": {AutoShield: true},
 	}
 
 	cases := []struct {
@@ -42,9 +44,15 @@ func TestUntilNextInstant(t *testing.T) {
 			[]map[string]any{{"id": "g"}}, true},
 		{"one due in a minute and a half is not",
 			[]map[string]any{{"id": "h"}}, false},
+		{"an auto-shielded player whose shield ends in seconds is waited for",
+			[]map[string]any{{"id": "i", "is_mine": true, "shielded_until": soon}}, true},
+		{"so is one whose clause unlocks in seconds",
+			[]map[string]any{{"id": "i", "is_mine": true, "clause_locked_until": soon}}, true},
+		{"none of it once he is not mine",
+			[]map[string]any{{"id": "i", "shielded_until": soon}}, false},
 	}
 	for _, test := range cases {
-		got, _ := untilNextInstant(test.rows, armed)
+		got, _ := untilNextInstant(test.rows, armed, schedule.Window{Open: true})
 		if (got > 0) != test.want {
 			t.Errorf("%s: espera %v, esperaba que %v", test.name, got, test.want)
 		}
@@ -53,12 +61,22 @@ func TestUntilNextInstant(t *testing.T) {
 		}
 	}
 
+	reopening := schedule.Window{OpensAt: soon}
+	if wait, _ := untilNextInstant([]map[string]any{{"id": "i", "is_mine": true}}, armed,
+		reopening); wait == 0 {
+		t.Error("an auto-shielded player waits for the window reopening in seconds")
+	}
+	if wait, _ := untilNextInstant([]map[string]any{{"id": "d", "is_mine": true}}, armed,
+		reopening); wait != 0 {
+		t.Error("a player without autoblindaje does not wait for the window")
+	}
+
 	// The nearest one wins, and the grace period lands after the instant, not before.
 	rows := []map[string]any{
 		{"id": "a", "clause_locked_until": soon},
 		{"id": "b", "clause_locked_until": time.Now().Add(5 * time.Second).Format(time.RFC3339Nano)},
 	}
-	wait, why := untilNextInstant(rows, armed)
+	wait, why := untilNextInstant(rows, armed, schedule.Window{Open: true})
 	if why == "" {
 		t.Error("la espera deberia decir a que instante espera")
 	}

@@ -511,7 +511,8 @@ func cmdServe(args []string) error {
 		// wakes two seconds before, when the clause is still locked and the API would refuse it,
 		// so the wait is spent here: sleep out the last seconds and fire on the other side of the
 		// instant. Bounded, because sleeping inside the cycle is only defensible for seconds.
-		if wait, why := untilNextInstant(rows, armed); wait > 0 {
+		if wait, why := untilNextInstant(rows, armed,
+			world.ClauseWindow(time.Now())); wait > 0 {
 			slog.Info("waiting for the instant", "seconds", wait.Seconds(), "why", why)
 			time.Sleep(wait)
 		}
@@ -547,12 +548,13 @@ func cmdServe(args []string) error {
 
 		// An expired listing is no listing, and the plan is the one that knows it now: the rule
 		// used to be applied to these rows here, where only the acting half could see it.
+		shields := policies.ShieldPlan(rows, armed, now, func(at time.Time) (int, bool) {
+			round, used, ok := world.ShieldQuota(at)
+			return round.Week, ok && len(used) >= schedule.ShieldsPerRound
+		})
+		shields = append(shields, policies.AutoShieldPlan(rows, armed, world.ShieldRoom(now))...)
 		done := policies.Enforce(policies.Plan(rows, armed, now),
-			policies.RaidPlan(rows, armed, cash, clauseWindow(universe.Schedule)),
-			policies.ShieldPlan(rows, armed, now, func(at time.Time) (int, bool) {
-				round, used, ok := world.ShieldQuota(at)
-				return round.Week, ok && len(used) >= schedule.ShieldsPerRound
-			}),
+			policies.RaidPlan(rows, armed, cash, clauseWindow(universe.Schedule)), shields,
 			func(operation string, action policies.Row) error {
 				args := automaticArgs(action)
 				who := automaticPlayer(byID[text(action["player_id"])], house.HoldExceptions)
@@ -569,7 +571,8 @@ func cmdServe(args []string) error {
 			slog.Info("automatic action", "detail", policies.Describe(action), "cause", cause)
 			// The shield is an appointment, not a state: once bought it makes way for the next
 			// one booked, and left armed it would be bought again on the next cycle.
-			if text(action["operation"]) == "shield_player" && truthyValue(action["ok"]) {
+			if text(action["operation"]) == "shield_player" && truthyValue(action["ok"]) &&
+				!truthyValue(action["auto_shield"]) {
 				store := policies.Open(config.Default())
 				if err := store.AdvanceShield(text(action["player_id"])); err != nil {
 					slog.Warn("shield instruction not cleared", "reason", err.Error())
@@ -1382,11 +1385,12 @@ const (
 
 // untilNextInstant is how long to wait for the next instant an instruction is waiting on, and
 // what it is: a clause opening, which is a race; one of my own listings expiring, which is when a
-// "siempre en mercado" player has to be listed again; and the hour a shield was scheduled for.
+// "siempre en mercado" player has to be listed again; the hour a shield was scheduled for; and,
+// for a player on autoblindaje, his clause unlocking, his shield ending and the window reopening.
 //
 // Only instants about to happen count. Waiting for one that opens tomorrow would stop the loop.
-func untilNextInstant(rows []map[string]any,
-	armed map[string]policies.Policy) (time.Duration, string) {
+func untilNextInstant(rows []map[string]any, armed map[string]policies.Policy,
+	window schedule.Window) (time.Duration, string) {
 	now := time.Now()
 	wait, why := time.Duration(0), ""
 	consider := func(stamp, reason string) {
@@ -1421,6 +1425,11 @@ func untilNextInstant(rows []map[string]any,
 		}
 		if policy.Shield && policy.ShieldAt != nil {
 			consider(*policy.ShieldAt, "toca blindar a "+text(row["name"]))
+		}
+		if policy.AutoShield && truthyValue(row["is_mine"]) {
+			consider(text(row["clause_locked_until"]), "se abre la clausula de "+text(row["name"]))
+			consider(text(row["shielded_until"]), "acaba el blindaje de "+text(row["name"]))
+			consider(window.OpensAt, "reabre la ventana de clausulas")
 		}
 	}
 	return wait, why

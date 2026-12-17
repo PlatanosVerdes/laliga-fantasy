@@ -62,11 +62,13 @@ type Deadline struct {
 // than the model's: what matters here is dates and a couple of flags, and keeping it
 // narrow means the scheduler can be fed a recorded JSON payload in a test.
 type Payload struct {
-	Market   []Listing          `json:"market"`
-	Players  []Player           `json:"players"`
-	Fixtures []Fixture          `json:"fixtures"`
-	Week     Week               `json:"week"`
-	Policies map[string]Policy  `json:"policies"`
+	Market   []Listing         `json:"market"`
+	Players  []Player          `json:"players"`
+	Fixtures []Fixture         `json:"fixtures"`
+	Week     Week              `json:"week"`
+	Policies map[string]Policy `json:"policies"`
+	// ClauseOpens is when the clause window reopens, empty while it is open or unknown.
+	ClauseOpens string `json:"clause_opens,omitempty"`
 }
 
 type Listing struct {
@@ -80,6 +82,7 @@ type Player struct {
 	TeamID      string  `json:"team_id"`
 	IsMine      bool    `json:"is_mine"`
 	ClauseUntil *string `json:"clause_locked_until"`
+	ShieldUntil *string `json:"shielded_until,omitempty"`
 	Offers      []Offer `json:"offers"`
 }
 
@@ -106,8 +109,9 @@ type Week struct {
 }
 
 type Policy struct {
-	Raid     bool    `json:"raid"`
-	ShieldAt *string `json:"shield_at,omitempty"`
+	Raid       bool    `json:"raid"`
+	ShieldAt   *string `json:"shield_at,omitempty"`
+	AutoShield bool    `json:"auto_shield,omitempty"`
 }
 
 // parse is epoch from whatever shape the API used for this particular date.
@@ -174,13 +178,19 @@ func Deadlines(payload Payload, now time.Time, after time.Time) []Deadline {
 		add(when, fmt.Sprintf("cierra la jornada %d", payload.Week.WeekNumber))
 	}
 
+	guarding := false
 	for _, player := range payload.Players {
 		if policy, ok := payload.Policies[player.ID]; ok {
-			if when, ok := parse(player.ClauseUntil); ok && policy.Raid {
+			guarded := policy.AutoShield && player.IsMine
+			guarding = guarding || guarded
+			if when, ok := parse(player.ClauseUntil); ok && (policy.Raid || guarded) {
 				add(when, "se libera la clausula de "+player.Name)
 			}
 			if when, ok := parse(policy.ShieldAt); ok {
 				add(when, "toca blindar a "+player.Name)
+			}
+			if when, ok := parse(player.ShieldUntil); ok && guarded {
+				add(when, "acaba el blindaje de "+player.Name)
 			}
 		}
 		for _, offer := range player.Offers {
@@ -192,6 +202,10 @@ func Deadlines(payload Payload, now time.Time, after time.Time) []Deadline {
 				add(when, "caduca una oferta por "+player.Name)
 			}
 		}
+	}
+
+	if when, ok := parse(&payload.ClauseOpens); ok && guarding {
+		add(when, "reabre la ventana de clausulas")
 	}
 
 	// Sorted by instant, ties by reason, so the choice is deterministic and matches
