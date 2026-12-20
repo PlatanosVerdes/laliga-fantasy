@@ -489,6 +489,7 @@ func shortWhen(stamp string) string {
 	if err != nil {
 		return ""
 	}
+	when = when.Local()
 	days := []string{"dom", "lun", "mar", "mie", "jue", "vie", "sab"}
 	return fmt.Sprintf("el %s %02d/%02d a las %02d:%02d", days[int(when.Weekday())],
 		when.Day(), int(when.Month()), when.Hour(), when.Minute())

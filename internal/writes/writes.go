@@ -559,6 +559,7 @@ func whenText(stamp string) string {
 	if err != nil {
 		return ""
 	}
+	when = when.Local()
 	days := []string{"domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"}
 	return fmt.Sprintf("%s a las %02d:%02d", days[int(when.Weekday())], when.Hour(), when.Minute())
 }
